@@ -19,6 +19,22 @@
 
 ---
 
+## 🖼️ 界面预览
+
+### 外观与渲染（1:1 实时候选框模拟器 + Win11 微软拼音双皮肤）
+![外观与渲染](./docs/screenshots/appearance.png)
+
+### 仪表盘（运行环境与一键部署）
+![仪表盘](./docs/screenshots/dashboard.png)
+
+### 中英文与按键（精细中英切换键与万象组合快捷键）
+![中英文与按键](./docs/screenshots/keys.png)
+
+### 词库与特性（语言模型按需下载、常用开关与词库挂载）
+![词库与特性](./docs/screenshots/wanxiang.png)
+
+---
+
 ## 📦 一键安装（约 47 MB · 开箱即用）
 
 前往 [GitHub Releases](https://github.com/ParadoxRin/WeaselTune/releases/tag/v1.0.0-win11) 下载 `Rime-Wanxiang-Win11-Setup.exe` 双击运行，即可全自动完成安装与部署：
