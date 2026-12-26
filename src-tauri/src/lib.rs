@@ -2522,6 +2522,8 @@ key_binder:
         let mut cfg = patcher::load_unified_config(u_str);
         cfg.style.page_size = 9;
         cfg.style.label_format = Some("%s.".to_string());
+        cfg.key_bindings.force_chinese_mode = false;
+        cfg.key_bindings.shift_l = "inline_ascii".to_string();
         cfg.key_bindings.good_old_caps_lock = false;
         cfg.key_bindings.switcher_hotkeys = vec![];
         cfg.key_bindings.page_up_down_keys = vec![];
@@ -2564,6 +2566,21 @@ key_binder:
         assert_eq!(reloaded.wanxiang_advanced.cmd_shijian_enabled, Some(false));
         assert_eq!(reloaded.wanxiang_advanced.cmd_calculator_enabled, Some(false));
         assert_eq!(reloaded.wanxiang_advanced.cmd_paired_trigger.as_deref(), Some(""));
+        assert!(!reloaded.key_bindings.force_chinese_mode);
+
+        // 验证开启强制中文模式后写入 switches/@0/reset: 0 并准确回读
+        let mut cfg_fc = reloaded;
+        cfg_fc.key_bindings.force_chinese_mode = true;
+        cfg_fc.key_bindings.shift_l = "noop".to_string();
+        cfg_fc.key_bindings.shift_r = "noop".to_string();
+        cfg_fc.key_bindings.caps_lock = "noop".to_string();
+        cfg_fc.key_bindings.control_l = "noop".to_string();
+        cfg_fc.key_bindings.control_r = "noop".to_string();
+        patcher::save_unified_config(u_str, cfg_fc).unwrap();
+        let reloaded_fc = patcher::load_unified_config(u_str);
+        assert!(reloaded_fc.key_bindings.force_chinese_mode);
+        let wx_fc = std::fs::read_to_string(temp_dir.join("wanxiang.custom.yaml")).unwrap();
+        assert!(wx_fc.contains("\"switches/@0/reset\": 0"));
 
         let _ = std::fs::remove_dir_all(&temp_dir);
     }

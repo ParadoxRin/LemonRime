@@ -4,14 +4,14 @@ patch:
   schema_list:
     - schema: wanxiang
 
-  # 中英文快捷切换 (ascii_composer)
+  # 中英文快捷切换 (ascii_composer - 彻底禁用 Rime 内部中英切换，统一由系统 Rime/ENG 切换)
   ascii_composer/switch_key:
-    Caps_Lock: clear
-    Shift_L: inline_ascii
-    Shift_R: commit_code
+    Caps_Lock: noop
+    Shift_L: noop
+    Shift_R: noop
     Control_L: noop
     Control_R: noop
-  "ascii_composer/good_old_caps_lock": false
+  "ascii_composer/good_old_caps_lock": true
 
   # 方案选单切换快捷键 (switcher/hotkeys)
   "switcher/hotkeys": []

@@ -131,6 +131,7 @@ export interface KeyBindingsConfig {
   switcher_abbreviate_options?: boolean; // 折叠时是否缩写开关名称
   speller_delimiter?: string; // 编码分隔符, 默认 " '"
   disabled_wanxiang_hotkeys?: string[]; // 已关闭的万象内置组合快捷键 ID 列表
+  force_chinese_mode?: boolean; // 锁定纯中文模式（禁用 Rime 内部中英切换并强制 switches/@0/reset: 0）
 }
 
 export interface FuzzyPinyinConfig {

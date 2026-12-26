@@ -4,6 +4,7 @@ patch:
   "translator/spelling_hints": 30
   "translator/always_show_comments": true
   # 原生状态重置补丁 (switches)
+  "switches/@0/reset": 0
   "switches/@1/reset": 0
   "switches/@2/reset": 0
   "switches/@3/reset": 0

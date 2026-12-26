@@ -28,7 +28,8 @@ patch:
   "style/ascii_tip_follow_cursor": false
   "show_notifications": true
   "show_notifications_time": 1200
-  "global_ascii": true
+  "global_ascii": false
+  "app_options": {}
 
   # 同心 R 角几何：R_outer(8) = R_inner(4) + 均匀间隙(4px)
   "style/layout/align_type": "center"

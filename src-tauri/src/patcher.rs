@@ -271,15 +271,17 @@ pub struct KeyBindingsConfig {
     pub speller_delimiter: Option<String>,
     #[serde(default)]
     pub disabled_wanxiang_hotkeys: Vec<String>,
+    #[serde(default)]
+    pub force_chinese_mode: bool,
 }
 
 impl Default for KeyBindingsConfig {
     fn default() -> Self {
         Self {
             page_up_down_keys: vec!["comma_period".to_string(), "minus_equal".to_string()],
-            caps_lock: "clear".to_string(),
-            shift_l: "inline_ascii".to_string(),
-            shift_r: "commit_code".to_string(),
+            caps_lock: "noop".to_string(),
+            shift_l: "noop".to_string(),
+            shift_r: "noop".to_string(),
             control_l: "noop".to_string(),
             control_r: "noop".to_string(),
             good_old_caps_lock: true,
@@ -289,6 +291,7 @@ impl Default for KeyBindingsConfig {
             switcher_abbreviate_options: None,
             speller_delimiter: None,
             disabled_wanxiang_hotkeys: Vec::new(),
+            force_chinese_mode: true,
         }
     }
 }
@@ -5800,6 +5803,13 @@ pub fn load_unified_config(user_dir: &str) -> UnifiedFullConfig {
                     if let Some(b) = patch.get("ascii_composer/good_old_caps_lock").and_then(|v| v.as_bool()) {
                         key_bindings.good_old_caps_lock = b;
                     }
+                    // 若用户显式配置了任意中英切换键，先将 force_chinese_mode 置为 false，后续若 wanxiang.custom.yaml 存在 switches/@0/reset: 0 再由下方精确判定
+                    let all_keys_noop = key_bindings.caps_lock == "noop"
+                        && key_bindings.shift_l == "noop"
+                        && key_bindings.shift_r == "noop"
+                        && key_bindings.control_l == "noop"
+                        && key_bindings.control_r == "noop";
+                    key_bindings.force_chinese_mode = all_keys_noop;
 
                     if let Some(hk) = patch.get("switcher/hotkeys").or_else(|| patch.get("switcher").and_then(|s| s.get("hotkeys"))) {
                         if let Some(seq) = hk.as_sequence() {
@@ -6241,6 +6251,12 @@ pub fn load_unified_config(user_dir: &str) -> UnifiedFullConfig {
                 }
                 if lookup_yaml_flat_or_path(patch, "super_sequence/up", &["super_sequence", "up"]).and_then(|v| v.as_str()) == Some("") {
                     key_bindings.disabled_wanxiang_hotkeys.push("super_sequence".to_string());
+                }
+                if let Some(idx) = resolve_switch_index_for_schema(user_dir, "wanxiang", "ascii_mode") {
+                    let key = format!("switches/@{}/reset", idx);
+                    if patch.get(&key).and_then(|v| v.as_u64()) == Some(0) {
+                        key_bindings.force_chinese_mode = true;
+                    }
                 }
             }
         }
@@ -6702,6 +6718,9 @@ pub fn save_weasel_config(user_dir: &str, config: &UnifiedFullConfig) -> Result<
     weasel_yaml.push_str(&format!("  \"global_ascii\": {}\n", config.style.global_ascii));
 
     weasel_yaml.push_str("\n  # 特定应用专属行为 (app_options)\n");
+    if config.app_options.is_empty() {
+        weasel_yaml.push_str("  \"app_options\": {}\n");
+    }
     for app in &config.app_options {
         let name = app.app_name.trim();
         if !name.is_empty() {
@@ -7683,6 +7702,11 @@ pub fn save_unified_config(user_dir: &str, config: UnifiedFullConfig) -> Result<
             if let Some(idx) = resolve_switch_index_for_schema(user_dir, wx_id, "tone_display") {
                 let td_num = if config.rime_ice_toggles.tone_display { 1 } else { 2 };
                 resets.insert(idx, td_num);
+            }
+            if config.key_bindings.force_chinese_mode {
+                if let Some(idx) = resolve_switch_index_for_schema(user_dir, wx_id, "ascii_mode") {
+                    resets.insert(idx, 0);
+                }
             }
             if let Some(idx) = resolve_switch_index_for_schema(user_dir, wx_id, "char_priority") {
                 resets.insert(idx, if config.rime_ice_toggles.search_single_char { 1 } else { 0 });

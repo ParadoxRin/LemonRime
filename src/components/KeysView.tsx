@@ -167,6 +167,33 @@ export const KeysView: React.FC<KeysViewProps> = ({
     fontSize: '12.5px',
   };
 
+  const forceChinese = Boolean(keyBindings.force_chinese_mode);
+
+  const handleToggleForceChinese = (enabled: boolean) => {
+    if (enabled) {
+      updateKb({
+        force_chinese_mode: true,
+        caps_lock: 'noop',
+        shift_l: 'noop',
+        shift_r: 'noop',
+        control_l: 'noop',
+        control_r: 'noop',
+        good_old_caps_lock: true,
+      });
+    } else {
+      const wasAllNoop =
+        keyBindings.shift_l === 'noop' &&
+        keyBindings.shift_r === 'noop' &&
+        (keyBindings.caps_lock || 'noop') === 'noop';
+      updateKb({
+        force_chinese_mode: false,
+        ...(wasAllNoop
+          ? { shift_l: 'inline_ascii', shift_r: 'commit_code', caps_lock: 'clear' }
+          : {}),
+      });
+    }
+  };
+
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '16px', paddingBottom: '28px' }}>
       {/* 1. 最高频：中英文切换键 */}
@@ -177,44 +204,76 @@ export const KeysView: React.FC<KeysViewProps> = ({
             1. 中英文切换键
           </span>
         </div>
-        <div style={{ fontSize: '12px', color: 'var(--text-muted)', marginBottom: '14px' }}>
-          设置打字中途按下 Shift、Caps Lock 或 Ctrl 时的动作；设为「不响应」可避免误触切英文。
+        <div style={{ fontSize: '12px', color: 'var(--text-muted)', marginBottom: '12px' }}>
+          推荐开启「锁定纯中文模式」配合系统 Rime / ENG 切换；关闭后可自由自定义 Shift、Caps Lock 或 Ctrl 动作。
         </div>
 
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '12px' }}>
+        {/* 强制中文模式总开关 */}
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: '12px',
+            padding: '12px 14px',
+            borderRadius: '6px',
+            marginBottom: '14px',
+            backgroundColor: forceChinese ? 'var(--accent-glow)' : 'var(--bg-tertiary)',
+            border: forceChinese ? '1px solid var(--accent)' : '1px solid var(--border)',
+          }}
+        >
+          <div>
+            <div style={{ fontSize: '13.5px', fontWeight: 700, color: 'var(--text-main)' }}>
+              锁定纯中文模式（强制中文 · 推荐）
+            </div>
+            <div style={{ fontSize: '11.5px', color: 'var(--text-dim)', marginTop: '2px' }}>
+              开启后禁用 Rime 内部中英切换键并强制新输入框默认中文（switches/@0/reset: 0），杜绝误触或控件触发跳英文
+            </div>
+          </div>
+          <label className="toggle-switch">
+            <input
+              type="checkbox"
+              checked={forceChinese}
+              onChange={(e) => handleToggleForceChinese(e.target.checked)}
+            />
+            <span className="slider"></span>
+          </label>
+        </div>
+
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '12px', opacity: forceChinese ? 0.52 : 1 }}>
           <div>
             <div style={{ fontSize: '12px', fontWeight: 600, color: 'var(--text-main)', marginBottom: '5px' }}>左 Shift（Shift_L）</div>
-            <select value={keyBindings.shift_l} onChange={(e) => updateKb({ shift_l: e.target.value })} style={selectStyle}>
+            <select disabled={forceChinese} value={keyBindings.shift_l} onChange={(e) => updateKb({ shift_l: e.target.value })} style={selectStyle}>
               {shiftOptions.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
             </select>
           </div>
           <div>
             <div style={{ fontSize: '12px', fontWeight: 600, color: 'var(--text-main)', marginBottom: '5px' }}>右 Shift（Shift_R）</div>
-            <select value={keyBindings.shift_r} onChange={(e) => updateKb({ shift_r: e.target.value })} style={selectStyle}>
+            <select disabled={forceChinese} value={keyBindings.shift_r} onChange={(e) => updateKb({ shift_r: e.target.value })} style={selectStyle}>
               {shiftOptions.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
             </select>
           </div>
           <div>
             <div style={{ fontSize: '12px', fontWeight: 600, color: 'var(--text-main)', marginBottom: '5px' }}>大写锁定键（Caps_Lock）</div>
-            <select value={keyBindings.caps_lock || 'clear'} onChange={(e) => updateKb({ caps_lock: e.target.value })} style={selectStyle}>
+            <select disabled={forceChinese} value={keyBindings.caps_lock || 'clear'} onChange={(e) => updateKb({ caps_lock: e.target.value })} style={selectStyle}>
               {capsOptions.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
             </select>
           </div>
           <div>
             <div style={{ fontSize: '12px', fontWeight: 600, color: 'var(--text-main)', marginBottom: '5px' }}>左 Ctrl（Control_L）</div>
-            <select value={keyBindings.control_l} onChange={(e) => updateKb({ control_l: e.target.value })} style={selectStyle}>
+            <select disabled={forceChinese} value={keyBindings.control_l} onChange={(e) => updateKb({ control_l: e.target.value })} style={selectStyle}>
               {ctrlOptions.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
             </select>
           </div>
           <div>
             <div style={{ fontSize: '12px', fontWeight: 600, color: 'var(--text-main)', marginBottom: '5px' }}>右 Ctrl（Control_R）</div>
-            <select value={keyBindings.control_r} onChange={(e) => updateKb({ control_r: e.target.value })} style={selectStyle}>
+            <select disabled={forceChinese} value={keyBindings.control_r} onChange={(e) => updateKb({ control_r: e.target.value })} style={selectStyle}>
               {ctrlOptions.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
             </select>
           </div>
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: '14px', paddingTop: '12px', borderTop: '1px solid var(--border)' }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: '14px', paddingTop: '12px', borderTop: '1px solid var(--border)', opacity: forceChinese ? 0.52 : 1 }}>
           <div>
             <div style={{ fontSize: '13px', fontWeight: 600, color: 'var(--text-main)' }}>保留传统大写锁定行为（good_old_caps_lock）</div>
             <div style={{ fontSize: '11.5px', color: 'var(--text-dim)', marginTop: '2px' }}>开启：按 Caps Lock 切换大写字母；关闭：按 Caps Lock 直接切换中英文</div>
@@ -222,6 +281,7 @@ export const KeysView: React.FC<KeysViewProps> = ({
           <label className="toggle-switch">
             <input
               type="checkbox"
+              disabled={forceChinese}
               checked={keyBindings.good_old_caps_lock ?? true}
               onChange={(e) => updateKb({ good_old_caps_lock: e.target.checked })}
             />
