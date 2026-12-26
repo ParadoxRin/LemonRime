@@ -2412,4 +2412,57 @@ speller:
 
         let _ = std::fs::remove_dir_all(&temp_dir);
     }
+
+    #[test]
+    fn test_parse_sogou_scel() {
+        // 构造最小合法搜狗 .scel 二进制缓冲区
+        let mut buf = vec![0u8; 0x2628];
+        buf[0..4].copy_from_slice(&[0x40, 0x15, 0x00, 0x00]);
+        buf[4..8].copy_from_slice(&[0x44, 0x43, 0x53, 0x01]);
+
+        // 写入词库标题 "医学测试" 到 0x130
+        let title_u16: Vec<u16> = "医学测试".encode_utf16().collect();
+        for (i, ch) in title_u16.iter().enumerate() {
+            buf[0x130 + i * 2..0x130 + i * 2 + 2].copy_from_slice(&ch.to_le_bytes());
+        }
+
+        // 写入拼音表到 0x1540: 魔数 + idx 0 -> "wan", idx 1 -> "xiang"
+        let mut p = 0x1540;
+        buf[p..p + 4].copy_from_slice(&[0x9D, 0x01, 0x00, 0x00]);
+        p += 4;
+        for (idx, syl) in [(0u16, "wan"), (1u16, "xiang")] {
+            let u16s: Vec<u16> = syl.encode_utf16().collect();
+            let byte_len = (u16s.len() * 2) as u16;
+            buf[p..p + 2].copy_from_slice(&idx.to_le_bytes());
+            buf[p + 2..p + 4].copy_from_slice(&byte_len.to_le_bytes());
+            p += 4;
+            for ch in u16s {
+                buf[p..p + 2].copy_from_slice(&ch.to_le_bytes());
+                p += 2;
+            }
+        }
+
+        // 写入词条表到 0x2628: 2 个同音词 ("万象", weight=120; "晚霞", weight=80)
+        buf.extend_from_slice(&2u16.to_le_bytes()); // same = 2
+        buf.extend_from_slice(&4u16.to_le_bytes()); // py_idx_bytes = 4 (2 indices)
+        buf.extend_from_slice(&0u16.to_le_bytes()); // "wan"
+        buf.extend_from_slice(&1u16.to_le_bytes()); // "xiang"
+
+        for (word, weight) in [("万象", 120u16), ("晚霞", 80u16)] {
+            let u16s: Vec<u16> = word.encode_utf16().collect();
+            buf.extend_from_slice(&((u16s.len() * 2) as u16).to_le_bytes());
+            for ch in u16s {
+                buf.extend_from_slice(&ch.to_le_bytes());
+            }
+            buf.extend_from_slice(&12u16.to_le_bytes()); // ext_len = 12
+            buf.extend_from_slice(&weight.to_le_bytes());
+            buf.extend_from_slice(&[0u8; 10]);
+        }
+
+        let (title, entries) = patcher::parse_sogou_scel(&buf).expect("应成功解析合成 .scel");
+        assert_eq!(title.as_deref(), Some("医学测试"));
+        assert_eq!(entries.len(), 2);
+        assert_eq!(entries[0], ("万象".to_string(), "wan xiang".to_string(), 120));
+        assert_eq!(entries[1], ("晚霞".to_string(), "wan xiang".to_string(), 80));
+    }
 }

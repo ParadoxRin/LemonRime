@@ -7,79 +7,90 @@
 - 本项目基于 [harry10086/WeaselTune](https://github.com/harry10086/WeaselTune) 二次开发，采用 **GNU General Public License v3.0 (GPL-3.0)** 开源协议，详见根目录 [LICENSE](./LICENSE)。欢迎基于 GPL-3.0 协议自由使用、修改或向上游回传合并，禁止闭源商用，所有引用与二次分发请保留本仓库出处声明并继续以 GPL-3.0 开源。
 - 感谢 [Rime / 小狼毫 (Weasel)](https://github.com/rime/weasel) 与 [万象拼音 (rime-wanxiang)](https://github.com/amzxyz/rime-wanxiang)。
 
-# WeaselTune (Win11 万象拼音定制版)
+---
 
-基于 [harry10086/WeaselTune](https://github.com/harry10086/WeaselTune) 二次定制，专为 **Windows 11 + 小狼毫（Weasel 0.18+）+ 万象拼音（Wanxiang）** 打造的纯离线原生风格控制面板与一键安装方案。
+# 🍋 WeaselTune（Win11 万象拼音定制版）
 
-核心目标是提供一套开箱即用、体验接近 **macOS 风格（系统级 Rime / ENG 切换、彻底杜绝分程序自动跳中英文）** 外观完全照抄 **Windows 11 原生微软拼音** 的中文输入替代方案。
+基于 [harry10086/WeaselTune](https://github.com/harry10086/WeaselTune) 深度定制，专为 **Windows 11 + 小狼毫（Weasel 0.18）+ 万象拼音（Wanxiang）** 打造的纯离线原生风格控制面板与一键安装引导。
 
-其实这才是目的，微软输入法的中英文自动切换太折磨人了，临时输入英文的话直接在候选框里面显示或者直接回车就好了，何必再出一个英文输入，真要长时间英文输入何不使用ENG输入法，每次在ENG和微软拼音的zh/en中间来回切换，比那USB接头还难搞！！！！！！！
+核心目标：用一套**开箱即用、零折腾、外观 1:1 复刻 Windows 11 微软拼音**的本地 Rime 输入法，替代微软拼音令人抓狂的中英文自动乱跳——配合系统保留 `Rime` + `ENG` 两个输入法，实现接近 **macOS** 的干净中英切换体验。
 
-p.s.这个软件还是选择了更改Rime的.yaml文件的方案，不过是定制和特化的版本，所以不用担心折腾会出现问题，因为就没有多少折腾的余地，不过是改改设置和自定义一些东西而已，我还挺满意自己设置的仿Windows风格的候选框，比Rime自带的好
+> 其实这才是目的，微软输入法的中英文自动切换太折磨人了，临时输入英文的话直接在候选框里面显示或者直接回车就好了，何必再出一个英文输入，真要长时间英文输入何不使用 ENG 输入法，每次在 ENG 和微软拼音的 zh/en 中间来回切换，比那 USB 接头还难搞！
 
 ---
 
-## 📦 一键安装（推荐 · 约 39 MB 轻量安装包）
+## 📦 一键安装（约 47 MB · 开箱即用）
 
-现已将 366 MB 的 Octagram 语法语言模型移出安装包，安装包体积缩小至 **38.93 MB**，双击基本秒开。语言模型默认不启用，如需长句整句预测，安装后在 WeaselTune「词库与特性」里点击 **「下载并启用」** 即可自动流式下载并完成部署。
+前往 [GitHub Releases](https://github.com/ParadoxRin/WeaselTune/releases/tag/v1.0.0-win11) 下载 `Rime-Wanxiang-Win11-Setup.exe` 双击运行，即可全自动完成安装与部署：
 
-前往 [Releases](https://github.com/ParadoxRin/WeaselTune/releases/tag/v1.0.0-win11) 下载 `Rime-Wanxiang-Win11-Setup.exe` 双击运行，即可自动完成全套部署：
-
-- **小狼毫输入法 `Weasel 0.18.0`**：静默安装并注册 Windows TSF 输入法。
-- **万象拼音 `Base` + 最新官方词库**：内置 18 个官方词库表，语言模型支持在控制面板内按需一键下载部署。
-- **Win11 微软拼音明/暗双皮肤 + 现代图标**：像素级对齐同心圆角、独立候选格间距与灰度抗锯齿；任务栏采用与系统 `ENG` 风格一致的纯文字 `CN` / `EN` 指示，控制面板与安装包采用透明 3D 柠檬 🍋 图标。
-- **控制面板 `WeaselTune`**：装完即可在开始菜单打开，关闭窗口即彻底退出，无后台常驻进程。
-- **完整卸载程序**：在 Windows **设置 → 应用 → 已安装的应用** 中搜索 **`WeaselTune`** 即可卸载，一键停止服务、静默卸载小狼毫、清除快捷方式，并可选彻底删除 `%APPDATA%\Rime`。
+| 内置组件 | 说明 |
+| :--- | :--- |
+| **小狼毫引擎 `Weasel 0.18.0`** | 静默安装并注册 Windows TSF 输入法，自动完成首次全量部署 |
+| **万象拼音 + 全部 14 个官方词库** | 默认启用 7 个核心词库；另已预置**医学、化学、药品、物种、台风、方言、诗词** 7 个专业词库（默认不勾选以保持轻快，需要时随时打勾即用） |
+| **Octagram 语法模型（按需下载）** | 已从安装包移出（节省 ~366 MB），如需长句整句预测，在控制台「词库与特性」点击 **「下载并启用」** 即可一键下载并自动部署 |
+| **Win11 微软拼音明/暗双皮肤** | 像素级对齐同心圆角、独立候选槽距、选中竖条 `❙` 与灰度抗锯齿 |
+| **全新透明图标体系** | 应用、窗口、快捷方式与 Windows 任务栏输入法本体采用**透明 3D 柠檬 🍋**；任务栏中英状态采用与系统 `ENG` 一致的无底框纯文字 **`CN` / `EN`** |
+| **完整卸载程序** | 在 Windows **设置 → 应用 → 已安装的应用** 搜索 **`WeaselTune`** 即可卸载，一键停服、静默卸载小狼毫并可选彻底清理 `%APPDATA%\Rime` |
 
 ---
 
 ## ✨ 核心特性
 
-1. **Windows 11 文件资源管理器风格原生 UI**：
-   - 主要是避免界面混乱和杂乱，删除了不少不必要的注释，同一种意思的标题和注释放在一起容易让人找不到关键点，保留功能性描述就好
-   - 采用 WinUI 3 / Fluent Design 视觉规范（面包屑地址栏、三组六页侧边导航、可点击底部状态栏、原生字体与开关控件）（并且调整了一些开关的逻辑，更加符合直觉）
-   - 自动跟随 Windows 深色 / 浅色模式并同步原生窗口标题栏配色，无在线字体加载，无后台常驻。（这里就是WeaselTune原本的功能）
+### 1. 纯离线、专注单方案与无后台常驻
+- 彻底移除在线方案商店、联网词典同步、打字统计、上游自动更新检查与分程序自动切英文规则（默认 `global_ascii: true`）。
+- 除手动点击「下载并启用」Octagram 语言模型外，**无任何后台联网行为**；关闭控制台窗口即彻底退出，无后台常驻进程。
 
-2. **纯离线、专注万象拼音与手动中英切换**：
-   - 移除在线方案商店、联网词典同步、打字统计与分程序自动切英文规则（彻底禁用 `app_options` 默认注入，默认开启 `global_ascii: true`）。
-   - 适配「系统保留 Rime + ENG 两个输入法」的 macOS 风格习惯，Rime 内部不再因切换终端、IDE 等窗口而意外跳转英文。
+### 2. Windows 11 资源管理器风格原生控制台
+- 遵循 WinUI 3 / Fluent Design 视觉规范（顶部面包屑地址栏、三组六页左侧导航、可点击底部状态栏）。
+- 自动跟随 Windows 系统浅色 / 深色模式并同步原生窗口标题栏配色。
 
-3. **全量小狼毫 0.18 与万象模块可视化配置**：
-   - **外观与渲染**：重做为 6 个逻辑清晰的 Win11 Fluent 分组，完整覆盖 48 项小狼毫 `style` / `style/layout` 参数（含 `mark_text`、`hilite_padding_x/y`、`shadow_color` 8 位透明通道、`hilited_label_color` 等）；内置按小狼毫 `HorizontalLayout` 几何公式 1:1 复刻的高精度实时候选框模拟器（真实 `mark_text` 字形渲染、Win11 模拟桌面画布与实时几何读数）；字体库仅枚举本机真实已安装字体（`HKLM` + `HKCU`）。
-   - **词库与特性**：支持 Octagram 语法模型按需下载与自动部署、`user_predict` 预测模式、常用开关、官方 14 个主词典子表勾选挂载、折叠式模糊音与快捷指令开关。
-   - **中英文与按键**：精细配置 `Shift_L` / `Shift_R` / `Caps_Lock` 行为、翻页键（完整覆写 `key_binder/bindings` 杜绝残留）、10 组万象内置组合快捷键独立开关，以及折叠式状态面板热键与标点映射。
-   - **自定义短语**：聚焦万象原生 `custom_phrase.dict.yaml` 增删改查。
+### 3. 1:1 高精度实时候选框模拟器 & 外观调优
+- 完整覆盖 **48 项** 小狼毫 0.18 `style` / `style/layout` 参数（`mark_text`、`hilite_padding_x/y`、8 位含透明度 `shadow_color`、`hilited_label_color`、`page_size` 等）。
+- 模拟器严格按小狼毫 `HorizontalLayout` 几何公式实时计算外边距与独立槽距，支持浅/深色主题双向联动、实时调色盘微调、内嵌真实小狼毫对照输入框及底部实时几何读数。
+- 字体库仅枚举本机真实已安装字体（`HKLM` + `HKCU`），自动清理字重后缀并保留合理回退链。
+
+### 4. 词库挂载与原生外部词库导入（支持搜狗 `.scel`）
+- **14 个万象官方词库**可视化勾选启停，即时写入 `wanxiang.dict.yaml`。
+- **内置纯 Rust 外部词库导入器（0 外部依赖）**：直接导入 **搜狗细胞词库（`.scel`）**、**百度分类词库（`.bdict`）**、**Rime 词库（`.dict.yaml`）** 与 **纯文本（`.txt`）**；部署时自动根据万象单字表补全**带声调拼音**并挂载生效，支持随时勾选启停或删除。
+
+### 5. 精细按键控制、短语与本地快照
+- **中英文与按键**：自定义 `Shift_L` / `Shift_R` / `Caps_Lock` / `Ctrl` 行为、无残留翻页键覆写、**10 组万象内置组合快捷键**独立开关、折叠式状态面板热键录制与自定义标点映射。
+- **自定义短语**：聚焦万象 `custom_phrase.dict.yaml` 增删改查与一键同步部署。
+- **本地备份与恢复**：每次保存自动生成时间戳快照，支持逐行 Diff 审查、一键回滚与离线 `.zip` 配置迁移包导入导出。
 
 ---
 
-## 🛠️ 开发与构建指南 （应该比较完善了，有需要的留个star就好了）
+## 🛠️ 开发与构建指南
 
-### 1. 前置环境
+### 前置环境
 - **Node.js** `v20+`
 - **Rust Toolchain**（`rustup` / `cargo`）
 - **Microsoft C++ Build Tools**（勾选「使用 C++ 的桌面开发」）
-- **Inno Setup 6**（仅在制作一键安装包 `Rime-Wanxiang-Win11-Setup.exe` 时需要）
+- **Inno Setup 6**（仅制作一键安装引导 `Rime-Wanxiang-Win11-Setup.exe` 时需要）
 
-### 2. 安装依赖与运行
+### 本地开发与测试
 ```powershell
 git clone https://github.com/ParadoxRin/WeaselTune.git
 cd WeaselTune
 npm install
 
-# 本地开发（前端热更新 + Rust 后端）
+# 前端类型检查
+npx tsc --noEmit
+
+# 启动开发环境（前端热更新 + Rust 后端）
 npm run tauri dev
 
-# 运行 Rust 后端单元测试（27 项）
+# 运行 Rust 后端单元测试（28 项）
 cd src-tauri
 cargo test --lib
 ```
 
-### 3. 编译单文件版与制作一键安装包
+### 编译单文件版与制作安装包
 ```powershell
 # 生成单文件便携版：src-tauri/target/release/WeaselTune.exe
 npm run build:portable
 ```
-如需打包完整 Windows 安装引导程序，可参考 `extras/win11-wanxiang/Rime-Wanxiang-Win11.iss`（搭配同目录下的 `deploy-weasel.ps1`、`uninstall-all.ps1`、皮肤补丁与图标，使用 Inno Setup 6 `ISCC.exe` 编译）。
+一键安装包脚本位于 `extras/win11-wanxiang/Rime-Wanxiang-Win11.iss`（配套同目录下的 `deploy-weasel.ps1`、`uninstall-all.ps1`、皮肤补丁与图标，使用 Inno Setup 6 `ISCC.exe` 编译）。
 
 ---
 
@@ -89,33 +100,32 @@ npm run build:portable
 WeaselTune/
 ├── src-tauri/                          # Rust 后端（Tauri 2）
 │   └── src/
-│       ├── patcher.rs                  # Rime *.custom.yaml 无损补丁引擎与 ABGR 解析
+│       ├── patcher.rs                  # Rime *.custom.yaml 无损补丁、万象声调补全与 .scel/.bdict 解析
 │       ├── detector.rs                 # 小狼毫环境、方案与词库探测
 │       ├── deployer.rs                 # WeaselDeployer 静默部署调用
 │       ├── phrases.rs                  # custom_phrase.dict.yaml / .txt 读写
-│       ├── backup.rs                   # 本地时间戳备份与 Diff 回滚
-│       └── lib.rs                      # Tauri IPC、系统主题同步与 27 项单元测试
+│       ├── backup.rs                   # 本地时间戳备份、Diff 对比与迁移包
+│       ├── schema_store.rs             # Octagram 语言模型按需流式下载
+│       └── lib.rs                      # Tauri IPC、系统主题同步与 28 项单元测试
 ├── src/                                # React + TypeScript 前端（Win11 Fluent UI）
 │   ├── App.tsx                         # 资源管理器风格壳层与深浅色同步
 │   ├── index.css                       # WinUI 3 Fluent 样式变量与控件
 │   └── components/
 │       ├── DashboardView.tsx           # 仪表盘与快捷入口
-│       ├── KeysView.tsx                # 中英文切换与按键绑定
-│       ├── WanxiangCoreView.tsx        # 万象语言模型、开关、官方词库与模糊音
+│       ├── KeysView.tsx                # 中英文切换、万象组合快捷键与标点映射
+│       ├── WanxiangCoreView.tsx        # 语言模型、常用开关、14 官方词库与外部词库导入
 │       ├── WanxiangQuickCmdsCard.tsx   # 万象快捷指令开关与触发键
-│       ├── WanxiangAdvancedCard.tsx    # 万象高级模块覆写
+│       ├── WanxiangAdvancedCard.tsx    # 万象 12 个扩展高级模块覆写
 │       ├── PhrasesView.tsx             # 自定义短语管理
-│       ├── AppearanceView.tsx          # 外观皮肤、字体与布局参数
-│       ├── CandidatePreview.tsx        # 实时候选框模拟器与真机测试框
-│       └── BackupDiffView.tsx          # 本地快照 Diff 审查与回滚
-└── extras/win11-wanxiang/              # Win11 定制版配套资产
+│       ├── AppearanceView.tsx          # 外观皮肤、本机字体与布局参数
+│       ├── CandidatePreview.tsx        # 1:1 实时候选框模拟器与真机对照框
+│       └── BackupDiffView.tsx          # 本地快照 Diff 审查、回滚与迁移包
+└── extras/win11-wanxiang/              # Win11 定制版安装引导配套资产
     ├── win11-ms-pinyin.weasel.custom.yaml  # Win11 微软拼音明/暗双皮肤补丁
     ├── default.custom.yaml             # 全局输入与按键默认补丁
-    ├── wanxiang.custom.yaml            # 万象拼音调优补丁
-    ├── icons/                          # 多分辨率图标 （有需要的自己画个图标改一下）
-    ├── deploy-weasel.ps1               # 安装后自动部署脚本
+    ├── wanxiang.custom.yaml            # 万象拼音默认调优补丁
+    ├── icons/                          # 3D 柠檬应用图标与纯文字 CN / EN 状态图标
+    ├── deploy-weasel.ps1               # 安装后自动部署与 TSF 图标注册脚本
     ├── uninstall-all.ps1               # 一键完整卸载脚本
     └── Rime-Wanxiang-Win11.iss         # Inno Setup 6 安装包脚本
 ```
-
-

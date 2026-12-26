@@ -4441,14 +4441,186 @@ fn decode_hex_utf8(hex: &str) -> Option<String> {
     String::from_utf8(bytes).ok()
 }
 
+fn decode_utf16le_lossy(bytes: &[u8]) -> String {
+    let mut u16s = Vec::with_capacity(bytes.len() / 2);
+    let mut i = 0;
+    while i + 1 < bytes.len() {
+        let code = u16::from_le_bytes([bytes[i], bytes[i + 1]]);
+        if code == 0 {
+            break;
+        }
+        u16s.push(code);
+        i += 2;
+    }
+    String::from_utf16_lossy(&u16s).trim().to_string()
+}
+
+/// 纯 Rust 原生解析搜狗细胞词库 (.scel) 二进制格式
+/// 返回: (词库标题, Vec<(词条, 空格分隔拼音, 词频权重)>)
+pub fn parse_sogou_scel(bytes: &[u8]) -> Result<(Option<String>, Vec<(String, String, u32)>), String> {
+    if bytes.len() < 0x2628 {
+        return Err("文件体积过小，不是有效的搜狗 .scel 细胞词库".to_string());
+    }
+    if bytes[0..4] != [0x40, 0x15, 0x00, 0x00] {
+        return Err("文件头不匹配，不是有效的搜狗 .scel 细胞词库".to_string());
+    }
+
+    // 1. 提取词库标题（0x130..0x338，UTF-16LE）
+    let title_str = decode_utf16le_lossy(&bytes[0x130..0x338]);
+    let title = if title_str.is_empty() { None } else { Some(title_str) };
+
+    // 2. 解析拼音表（从 0x1540 开始，跳过 4 字节魔数 9D 01 00 00，至 0x2628）
+    let mut py_table: std::collections::HashMap<u16, String> = std::collections::HashMap::new();
+    let mut pos: usize = 0x1540;
+    if pos + 4 <= bytes.len() && bytes[pos..pos + 4] == [0x9D, 0x01, 0x00, 0x00] {
+        pos += 4;
+    }
+    while pos + 4 <= 0x2628 && pos + 4 <= bytes.len() {
+        let idx = u16::from_le_bytes([bytes[pos], bytes[pos + 1]]);
+        let py_len = u16::from_le_bytes([bytes[pos + 2], bytes[pos + 3]]) as usize;
+        pos += 4;
+        if py_len == 0 || pos + py_len > 0x2628 || pos + py_len > bytes.len() {
+            break;
+        }
+        let py = decode_utf16le_lossy(&bytes[pos..pos + py_len])
+            .trim_start_matches('\'')
+            .to_lowercase();
+        if !py.is_empty() {
+            py_table.insert(idx, py);
+        }
+        pos += py_len;
+    }
+
+    // 3. 解析词条表（从 0x2628 开始至文件末尾）
+    let mut entries: Vec<(String, String, u32)> = Vec::new();
+    let mut wpos: usize = 0x2628;
+    while wpos + 4 <= bytes.len() {
+        let same = u16::from_le_bytes([bytes[wpos], bytes[wpos + 1]]) as usize;
+        let py_idx_bytes = u16::from_le_bytes([bytes[wpos + 2], bytes[wpos + 3]]) as usize;
+        wpos += 4;
+        if same == 0 || py_idx_bytes == 0 || wpos + py_idx_bytes > bytes.len() {
+            break;
+        }
+        let mut syllables: Vec<String> = Vec::with_capacity(py_idx_bytes / 2);
+        let mut p = 0;
+        while p + 1 < py_idx_bytes {
+            let py_idx = u16::from_le_bytes([bytes[wpos + p], bytes[wpos + p + 1]]);
+            if let Some(syl) = py_table.get(&py_idx) {
+                syllables.push(syl.clone());
+            }
+            p += 2;
+        }
+        wpos += py_idx_bytes;
+        let pinyin_joined = syllables.join(" ");
+
+        for _ in 0..same {
+            if wpos + 2 > bytes.len() {
+                break;
+            }
+            let word_len = u16::from_le_bytes([bytes[wpos], bytes[wpos + 1]]) as usize;
+            wpos += 2;
+            if word_len == 0 || wpos + word_len > bytes.len() {
+                break;
+            }
+            let word = decode_utf16le_lossy(&bytes[wpos..wpos + word_len]);
+            wpos += word_len;
+
+            if wpos + 2 > bytes.len() {
+                break;
+            }
+            let ext_len = u16::from_le_bytes([bytes[wpos], bytes[wpos + 1]]) as usize;
+            wpos += 2;
+            let weight: u32 = if ext_len >= 2 && wpos + 2 <= bytes.len() {
+                let raw_w = u16::from_le_bytes([bytes[wpos], bytes[wpos + 1]]) as u32;
+                if raw_w > 0 { raw_w } else { 1 }
+            } else {
+                1
+            };
+            if wpos + ext_len > bytes.len() {
+                wpos = bytes.len();
+                break;
+            }
+            wpos += ext_len;
+
+            if !word.is_empty() && !pinyin_joined.is_empty() {
+                entries.push((word, pinyin_joined.clone(), weight));
+            }
+        }
+    }
+
+    if entries.is_empty() {
+        return Err("未能从该 .scel 文件中解析出有效词条".to_string());
+    }
+    Ok((title, entries))
+}
+
+/// 纯 Rust 解析百度分类词库 (.bdict)
+pub fn parse_baidu_bdict(bytes: &[u8]) -> Result<Vec<(String, String, u32)>, String> {
+    if bytes.len() < 0x350 || &bytes[0..4] != b"bipt" {
+        return Err("文件头不匹配，不是有效的百度 .bdict 分类词库".to_string());
+    }
+    const INITIALS: &[&str] = &[
+        "c", "d", "b", "f", "g", "h", "ch", "j", "k", "l", "m", "n", "", "p", "q", "r", "s",
+        "t", "sh", "zh", "w", "x", "y", "z",
+    ];
+    const FINALS: &[&str] = &[
+        "uang", "iang", "iong", "ang", "eng", "ian", "iao", "ing", "ong", "uai", "uan", "ai",
+        "an", "ao", "ei", "en", "er", "ua", "ie", "in", "iu", "ou", "ia", "ue", "ui", "un",
+        "uo", "a", "e", "i", "o", "u", "v",
+    ];
+
+    let mut entries: Vec<(String, String, u32)> = Vec::new();
+    let mut pos: usize = 0x350;
+    while pos + 4 <= bytes.len() {
+        let len = u16::from_le_bytes([bytes[pos], bytes[pos + 1]]) as usize;
+        let flag = u16::from_le_bytes([bytes[pos + 2], bytes[pos + 3]]);
+        pos += 4;
+        if len == 0 || len > 64 {
+            break;
+        }
+        if flag == 0 {
+            // 纯英文/特殊词条：len 字节 ASCII + len*2 字节 UTF-16LE
+            let skip = len.saturating_mul(3);
+            if pos + skip > bytes.len() {
+                break;
+            }
+            pos += skip;
+            continue;
+        }
+        let py_bytes = len * 2;
+        let word_bytes = len * 2;
+        if pos + py_bytes + word_bytes > bytes.len() {
+            break;
+        }
+        let mut syls: Vec<String> = Vec::with_capacity(len);
+        for k in 0..len {
+            let sm = bytes[pos + k * 2] as usize;
+            let ym = bytes[pos + k * 2 + 1] as usize;
+            if sm < INITIALS.len() && ym < FINALS.len() {
+                syls.push(format!("{}{}", INITIALS[sm], FINALS[ym]));
+            }
+        }
+        pos += py_bytes;
+        let word = decode_utf16le_lossy(&bytes[pos..pos + word_bytes]);
+        pos += word_bytes;
+        if !word.is_empty() && syls.len() == len {
+            entries.push((word, syls.join(" "), 1));
+        }
+    }
+    if entries.is_empty() {
+        return Err("未能从该 .bdict 文件中解析出有效词条".to_string());
+    }
+    Ok(entries)
+}
+
 pub fn import_dict_file_dialog(user_dir: &str) -> Result<Option<CustomDictItem>, String> {
     let script = r#"
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
 $OutputEncoding = [System.Text.Encoding]::UTF8
 Add-Type -AssemblyName System.Windows.Forms
 $dialog = New-Object System.Windows.Forms.OpenFileDialog
-$dialog.Title = '请选择要导入的 Rime 词库文件 (.dict.yaml 或 .txt)'
-$dialog.Filter = 'Rime 词库文件 (*.dict.yaml;*.txt)|*.dict.yaml;*.txt|所有文件 (*.*)|*.*'
+$dialog.Title = '请选择要导入的词库文件（支持搜狗 .scel / 百度 .bdict / Rime .dict.yaml / .txt）'
+$dialog.Filter = '支持的词库 (*.scel;*.bdict;*.dict.yaml;*.txt)|*.scel;*.bdict;*.dict.yaml;*.txt|搜狗细胞词库 (*.scel)|*.scel|百度分类词库 (*.bdict)|*.bdict|Rime / 文本词库 (*.dict.yaml;*.txt)|*.dict.yaml;*.txt|所有文件 (*.*)|*.*'
 $dialog.Multiselect = $false
 $form = New-Object System.Windows.Forms.Form
 $form.TopMost = $true
@@ -4484,11 +4656,16 @@ if ($dialog.ShowDialog($form) -eq [System.Windows.Forms.DialogResult]::OK) {
         return Err("所选文件不存在".to_string());
     }
 
-    let content = fs::read_to_string(src_path)
-        .map_err(|e| format!("读取词库文件失败 (请确保文件为 UTF-8 编码): {}", e))?;
+    let ext = src_path
+        .extension()
+        .and_then(|s| s.to_str())
+        .unwrap_or("")
+        .to_lowercase();
 
     let file_stem = src_path.file_stem().and_then(|s| s.to_str()).unwrap_or("custom_dict");
-    let clean_stem = file_stem.trim_end_matches(".dict").replace([' ', '-', '.'], "_");
+    let clean_stem = file_stem
+        .trim_end_matches(".dict")
+        .replace([' ', '-', '.', '(', ')', '（', '）'], "_");
 
     let u_path = Path::new(user_dir);
     let custom_dir = u_path.join("custom_dicts");
@@ -4499,13 +4676,41 @@ if ($dialog.ShowDialog($form) -eq [System.Windows.Forms.DialogResult]::OK) {
     let target_fname = format!("{}.dict.yaml", clean_stem);
     let target_path = custom_dir.join(&target_fname);
 
-    let final_content = if content.contains("---") && content.contains("name:") {
-        content
+    let (final_content, desc) = if ext == "scel" {
+        let raw_bytes = fs::read(src_path).map_err(|e| format!("读取 .scel 文件失败: {}", e))?;
+        let (title_opt, entries) = parse_sogou_scel(&raw_bytes)?;
+        let title_label = title_opt.clone().unwrap_or_else(|| clean_stem.clone());
+        let mut buf = format!(
+            "# Rime dictionary (auto-converted from Sogou .scel)\n# encoding: utf-8\n# 词库名称: {}\n---\nname: custom_dicts/{}\nversion: \"1.0\"\nsort: by_weight\nuse_preset_vocabulary: true\n...\n",
+            title_label, clean_stem
+        );
+        for (word, py, weight) in &entries {
+            buf.push_str(&format!("{}\t{}\t{}\n", word, py, weight));
+        }
+        (buf, format!("搜狗词库自动转换 · {}（{} 条）", title_label, entries.len()))
+    } else if ext == "bdict" {
+        let raw_bytes = fs::read(src_path).map_err(|e| format!("读取 .bdict 文件失败: {}", e))?;
+        let entries = parse_baidu_bdict(&raw_bytes)?;
+        let mut buf = format!(
+            "# Rime dictionary (auto-converted from Baidu .bdict)\n# encoding: utf-8\n---\nname: custom_dicts/{}\nversion: \"1.0\"\nsort: by_weight\nuse_preset_vocabulary: true\n...\n",
+            clean_stem
+        );
+        for (word, py, weight) in &entries {
+            buf.push_str(&format!("{}\t{}\t{}\n", word, py, weight));
+        }
+        (buf, format!("百度词库自动转换 · {}（{} 条）", clean_stem, entries.len()))
     } else {
-        format!(
-            "# Rime dictionary\n# encoding: utf-8\n---\nname: custom_dicts/{}\nversion: \"1.0\"\nsort: by_weight\nuse_preset_vocabulary: true\n...\n{}",
-            clean_stem, content
-        )
+        let content = fs::read_to_string(src_path)
+            .map_err(|e| format!("读取词库文件失败（支持 .scel / .bdict / UTF-8 .dict.yaml / .txt；其他小众格式可用深蓝词库转换转成 Rime 格式后导入）: {}", e))?;
+        let wrapped = if content.contains("---") && content.contains("name:") {
+            content
+        } else {
+            format!(
+                "# Rime dictionary\n# encoding: utf-8\n---\nname: custom_dicts/{}\nversion: \"1.0\"\nsort: by_weight\nuse_preset_vocabulary: true\n...\n{}",
+                clean_stem, content
+            )
+        };
+        (wrapped, format!("已导入的用户词库 ({})", clean_stem))
     };
 
     fs::write(&target_path, &final_content)
@@ -4518,7 +4723,7 @@ if ($dialog.ShowDialog($form) -eq [System.Windows.Forms.DialogResult]::OK) {
         name: dict_name,
         file_name: target_fname,
         full_path: target_path.to_string_lossy().to_string(),
-        description: format!("已导入的用户词库 ({})", clean_stem),
+        description: desc,
         enabled: true,
         size_kb: (size_kb * 10.0).round() / 10.0,
     }))

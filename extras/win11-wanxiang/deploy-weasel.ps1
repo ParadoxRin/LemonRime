@@ -22,6 +22,21 @@ $deployerExe = Join-Path $weaselDir 'WeaselDeployer.exe'
 Get-Process WeaselServer, WeaselDeployer -ErrorAction SilentlyContinue | Stop-Process -Force
 Start-Sleep -Milliseconds 300
 
+# Override Windows TSF IME profile icon (weasel.dll -> transparent 3D Lemon rime-app.ico)
+$lemonIco = 'C:\Program Files\WeaselTune\rime-app.ico'
+if (Test-Path $lemonIco) {
+  $tipRoot = 'HKLM:\SOFTWARE\Microsoft\CTF\TIP\{A3F4CDED-B1E9-41EE-9CA6-7B4D0DE6CB0A}\LanguageProfile'
+  if (Test-Path $tipRoot) {
+    Get-ChildItem $tipRoot -Recurse -ErrorAction SilentlyContinue | ForEach-Object {
+      $props = Get-ItemProperty $_.PSPath -ErrorAction SilentlyContinue
+      if ($props.IconFile) {
+        Set-ItemProperty -Path $_.PSPath -Name 'IconFile' -Value $lemonIco -ErrorAction SilentlyContinue
+        Set-ItemProperty -Path $_.PSPath -Name 'IconIndex' -Value 0 -ErrorAction SilentlyContinue
+      }
+    }
+  }
+}
+
 # Remove legacy default schema build artifacts if present
 $buildDir = Join-Path $env:APPDATA 'Rime\build'
 if (Test-Path $buildDir) {

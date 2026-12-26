@@ -768,11 +768,13 @@ export function App() {
                   fuzzy={config.fuzzy_pinyin}
                   toggles={config.rime_ice_toggles}
                   wanxiangAdvanced={config.wanxiang_advanced}
+                  customDicts={config.custom_dicts || []}
                   userDir={env?.rime_user_dir}
                   availableGrammarModels={env?.available_grammar_models}
                   onFuzzyChange={(newFuzzy) => { setHasNonWeaselEdits(true); setConfig({ ...config, fuzzy_pinyin: newFuzzy }); }}
                   onTogglesChange={(newToggles) => { setHasNonWeaselEdits(true); setConfig({ ...config, rime_ice_toggles: newToggles }); }}
                   onWanxiangAdvancedChange={(newWxAdv) => { setHasNonWeaselEdits(true); setConfig({ ...config, wanxiang_advanced: newWxAdv }); }}
+                  onCustomDictsChange={(newDicts) => { setHasNonWeaselEdits(true); setConfig({ ...config, custom_dicts: newDicts }); }}
                   onGrammarDownloadedAndEnable={async (nextToggles) => {
                     if (!env || !config) return;
                     const updatedConfig = { ...config, rime_ice_toggles: nextToggles };

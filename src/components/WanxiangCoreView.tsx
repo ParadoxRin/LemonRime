@@ -7,20 +7,23 @@ import {
   WanxiangAdvancedConfig,
   SchemaDictMountsInfo,
   GrammarModelItem,
+  CustomDictItem,
 } from '../types';
 import { WanxiangQuickCmdsCard } from './WanxiangQuickCmdsCard';
 import { WanxiangAdvancedCard } from './WanxiangAdvancedCard';
-import { Cpu, SlidersHorizontal, Database, Sparkles, FolderOpen, Download, AlertCircle, Terminal } from 'lucide-react';
+import { Cpu, SlidersHorizontal, Database, Sparkles, FolderOpen, Download, Upload, Trash2, AlertCircle, CheckCircle2, Terminal } from 'lucide-react';
 
 interface WanxiangCoreViewProps {
   fuzzy: FuzzyPinyinConfig;
   toggles: RimeIceToggles;
   wanxiangAdvanced?: WanxiangAdvancedConfig;
+  customDicts?: CustomDictItem[];
   userDir?: string;
   availableGrammarModels?: GrammarModelItem[];
   onFuzzyChange: (fuzzy: FuzzyPinyinConfig) => void;
   onTogglesChange: (toggles: RimeIceToggles) => void;
   onWanxiangAdvancedChange: (next: WanxiangAdvancedConfig) => void;
+  onCustomDictsChange?: (next: CustomDictItem[]) => void;
   onGrammarDownloadedAndEnable?: (nextToggles: RimeIceToggles) => Promise<void> | void;
 }
 
@@ -28,16 +31,20 @@ export const WanxiangCoreView: React.FC<WanxiangCoreViewProps> = ({
   fuzzy,
   toggles,
   wanxiangAdvanced = {},
+  customDicts = [],
   userDir,
   availableGrammarModels = [],
   onFuzzyChange,
   onTogglesChange,
   onWanxiangAdvancedChange,
+  onCustomDictsChange,
   onGrammarDownloadedAndEnable,
 }) => {
   const [mountsInfo, setMountsInfo] = useState<SchemaDictMountsInfo | null>(null);
   const [togglingTable, setTogglingTable] = useState<string | null>(null);
   const [mountError, setMountError] = useState<string | null>(null);
+  const [importingDict, setImportingDict] = useState(false);
+  const [importNotice, setImportNotice] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
   const [downloadingGrammar, setDownloadingGrammar] = useState(false);
   const [grammarProgress, setGrammarProgress] = useState<{ percent: number; message: string } | null>(null);
   const [grammarError, setGrammarError] = useState<string | null>(null);
@@ -76,6 +83,51 @@ export const WanxiangCoreView: React.FC<WanxiangCoreViewProps> = ({
       setMountError(`切换词库失败：${typeof e === 'string' ? e : e?.message || '请检查 wanxiang.dict.yaml'}`);
     } finally {
       setTogglingTable(null);
+    }
+  };
+
+  const handleImportExternalDict = async () => {
+    if (!userDir || importingDict || !onCustomDictsChange) return;
+    setImportingDict(true);
+    setImportNotice(null);
+    try {
+      const added = await invoke<CustomDictItem | null>('import_custom_dict', { userDir });
+      if (added) {
+        const existsIdx = customDicts.findIndex((d) => d.file_name === added.file_name);
+        const next =
+          existsIdx >= 0
+            ? customDicts.map((d, i) => (i === existsIdx ? added : d))
+            : [added, ...customDicts];
+        onCustomDictsChange(next);
+        setImportNotice({
+          type: 'success',
+          text: `已导入「${added.description || added.file_name}」，点击右上角「保存并重新部署」会自动补全万象带声调拼音并生效。`,
+        });
+      }
+    } catch (e: any) {
+      setImportNotice({
+        type: 'error',
+        text: typeof e === 'string' ? e : e?.message || '导入词典失败',
+      });
+    } finally {
+      setImportingDict(false);
+    }
+  };
+
+  const handleToggleCustomDict = (fileName: string, enabled: boolean) => {
+    if (!onCustomDictsChange) return;
+    onCustomDictsChange(customDicts.map((d) => (d.file_name === fileName ? { ...d, enabled } : d)));
+  };
+
+  const handleDeleteCustomDict = async (fileName: string) => {
+    if (!userDir || !onCustomDictsChange) return;
+    if (!confirm(`确定删除已导入的外部词库「${fileName}」吗？`)) return;
+    try {
+      await invoke('delete_custom_dict', { userDir, fileName });
+      onCustomDictsChange(customDicts.filter((d) => d.file_name !== fileName));
+      setImportNotice({ type: 'success', text: `已移除外部词库「${fileName}」，点击右上角保存并重新部署生效。` });
+    } catch (e: any) {
+      setImportNotice({ type: 'error', text: `删除失败：${typeof e === 'string' ? e : e?.message || ''}` });
     }
   };
 
@@ -382,18 +434,51 @@ export const WanxiangCoreView: React.FC<WanxiangCoreViewProps> = ({
             </span>
           </div>
           {userDir && (
-            <button
-              type="button"
-              className="win11-btn"
-              onClick={() => invoke('open_in_explorer', { path: `${userDir}\\dicts` }).catch(() => {})}
-            >
-              <FolderOpen size={13} /> 打开 dicts 文件夹
-            </button>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+              {onCustomDictsChange && (
+                <button
+                  type="button"
+                  className="btn-primary"
+                  disabled={importingDict}
+                  onClick={handleImportExternalDict}
+                  style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', height: '28px', padding: '0 12px', fontSize: '12px', cursor: importingDict ? 'wait' : 'pointer' }}
+                >
+                  <Upload size={13} />
+                  <span>{importingDict ? '正在解析导入...' : '导入词典 (.scel / .bdict / .dict.yaml / .txt)'}</span>
+                </button>
+              )}
+              <button
+                type="button"
+                className="win11-btn"
+                onClick={() => invoke('open_in_explorer', { path: `${userDir}\\dicts` }).catch(() => {})}
+              >
+                <FolderOpen size={13} /> 打开 dicts 文件夹
+              </button>
+            </div>
           )}
         </div>
         <div style={{ fontSize: '12px', color: 'var(--text-muted)', marginBottom: '12px' }}>
-          勾选启停本地已存在的子词库，修改立即写入 `wanxiang.dict.yaml`，点击右上角重新部署后生效。
+          勾选启停子词库，修改立即写入 `wanxiang.dict.yaml`；导入搜狗 `.scel` / 百度 `.bdict` / Rime `.dict.yaml` / `.txt` 会自动转换为万象带声调词库，点击右上角重新部署后生效。
         </div>
+
+        {importNotice && (
+          <div
+            style={{
+              marginBottom: '10px',
+              padding: '8px 12px',
+              borderRadius: '6px',
+              display: 'flex',
+              alignItems: 'center',
+              gap: '6px',
+              fontSize: '12px',
+              backgroundColor: importNotice.type === 'success' ? 'var(--diff-add-bg)' : 'var(--diff-rem-bg)',
+              color: importNotice.type === 'success' ? 'var(--diff-add-text)' : 'var(--diff-rem-text)',
+            }}
+          >
+            {importNotice.type === 'success' ? <CheckCircle2 size={13} /> : <AlertCircle size={13} />}
+            <span>{importNotice.text}</span>
+          </div>
+        )}
 
         {mountError && (
           <div style={{ marginBottom: '10px', display: 'flex', alignItems: 'center', gap: '6px', fontSize: '12px', color: 'var(--accent-rose)' }}>
@@ -443,6 +528,57 @@ export const WanxiangCoreView: React.FC<WanxiangCoreViewProps> = ({
             );
           })}
         </div>
+
+        {/* 已导入的外部/搜狗词库列表 */}
+        {customDicts.length > 0 && (
+          <div style={{ marginTop: '14px', paddingTop: '12px', borderTop: '1px solid var(--border)' }}>
+            <div style={{ fontSize: '12.5px', fontWeight: 700, color: 'var(--text-main)', marginBottom: '8px' }}>
+              已导入的外部词库（{customDicts.filter((d) => d.enabled).length} / {customDicts.length} 已启用）
+            </div>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '8px' }}>
+              {customDicts.map((cd) => (
+                <div
+                  key={cd.file_name}
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '10px',
+                    padding: '9px 12px',
+                    borderRadius: '6px',
+                    backgroundColor: cd.enabled ? 'var(--accent-glow)' : 'var(--bg-tertiary)',
+                    border: cd.enabled ? '1px solid var(--border-accent)' : '1px solid var(--border)',
+                  }}
+                >
+                  <input
+                    type="checkbox"
+                    checked={cd.enabled}
+                    onChange={(e) => handleToggleCustomDict(cd.file_name, e.target.checked)}
+                    style={{ width: '15px', height: '15px', flexShrink: 0, cursor: 'pointer' }}
+                  />
+                  <div style={{ minWidth: 0, flex: 1 }}>
+                    <div style={{ fontSize: '13px', fontWeight: 600, color: 'var(--text-main)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                      {cd.description || cd.file_name}
+                    </div>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginTop: '2px' }}>
+                      <span className="mono" style={{ fontSize: '11px', color: 'var(--text-dim)' }}>{cd.name}</span>
+                      <span style={{ fontSize: '11px', color: 'var(--text-dim)' }}>
+                        · {cd.size_kb >= 1024 ? `${(cd.size_kb / 1024).toFixed(1)} MB` : `${Math.round(cd.size_kb)} KB`}
+                      </span>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => handleDeleteCustomDict(cd.file_name)}
+                    title={`删除 ${cd.file_name}`}
+                    style={{ background: 'none', border: 'none', color: 'var(--accent-rose)', cursor: 'pointer', padding: '4px', flexShrink: 0 }}
+                  >
+                    <Trash2 size={14} />
+                  </button>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
       </div>
 
       {/* 4. 拼音模糊音 */}
