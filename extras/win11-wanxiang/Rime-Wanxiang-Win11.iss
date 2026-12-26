@@ -1,8 +1,8 @@
-﻿; Inno Setup 6 Script - 小狼毫万象拼音 Win11 定制版 (v1.0.1 修复版 + 完整卸载)
-#define MyAppName "小狼毫万象拼音 (Win11 定制版)"
-#define MyAppShortName "WeaselTune 配置中心"
-#define MyAppVersion "1.0.1"
-#define MyAppPublisher "ParadoxRin (Rime Wanxiang Win11 Custom)"
+﻿; Inno Setup 6 Script - WeaselTune (Rime Wanxiang Win11 Custom v1.0.2)
+#define MyAppName "WeaselTune"
+#define MyAppShortName "WeaselTune"
+#define MyAppVersion "1.0.2"
+#define MyAppPublisher "ParadoxRin"
 #define MyAppExeName "WeaselTune.exe"
 
 [Setup]
@@ -11,13 +11,13 @@ AppName={#MyAppName}
 AppVersion={#MyAppVersion}
 AppPublisher={#MyAppPublisher}
 DefaultDirName={autopf}\WeaselTune
-DefaultGroupName=小狼毫万象拼音
+DefaultGroupName=WeaselTune
 DisableProgramGroupPage=yes
 OutputDir=c:\Users\Rin\Documents\Rime-Download
 OutputBaseFilename=Rime-Wanxiang-Win11-Setup
 SetupIconFile=c:\Users\Rin\Documents\Rime-Download\WeaselTune-src\extras\win11-wanxiang\icons\rime-app.ico
 UninstallDisplayIcon={app}\rime-app.ico
-UninstallDisplayName={#MyAppName}
+UninstallDisplayName=WeaselTune
 Compression=lzma2/fast
 SolidCompression=no
 WizardStyle=modern
@@ -50,7 +50,7 @@ Source: "C:\Users\Rin\AppData\Roaming\Rime\wanxiang-lts-zh-hans.gram"; DestDir: 
 
 [Icons]
 Name: "{group}\{#MyAppShortName}"; Filename: "{app}\{#MyAppExeName}"; IconFilename: "{app}\rime-app.ico"
-Name: "{group}\卸载 {#MyAppName}"; Filename: "{uninstallexe}"; IconFilename: "{app}\rime-app.ico"
+Name: "{group}\Uninstall {#MyAppName}"; Filename: "{uninstallexe}"; IconFilename: "{app}\rime-app.ico"
 Name: "{autodesktop}\{#MyAppShortName}"; Filename: "{app}\{#MyAppExeName}"; IconFilename: "{app}\rime-app.ico"; Tasks: desktopicon
 
 [Run]

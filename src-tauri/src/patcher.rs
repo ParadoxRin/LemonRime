@@ -5351,14 +5351,8 @@ pub fn load_unified_config(user_dir: &str) -> UnifiedFullConfig {
         }
     }
 
-    if app_options.is_empty() {
-        app_options = vec![
-            AppOptionItem { app_name: "cmd.exe".to_string(), ascii_mode: true, inline_preedit: style.inline_preedit },
-            AppOptionItem { app_name: "powershell.exe".to_string(), ascii_mode: true, inline_preedit: style.inline_preedit },
-            AppOptionItem { app_name: "windowsterminal.exe".to_string(), ascii_mode: true, inline_preedit: style.inline_preedit },
-            AppOptionItem { app_name: "code.exe".to_string(), ascii_mode: false, inline_preedit: true },
-        ];
-    }
+    // 不再自动注入 cmd/powershell/windowsterminal/code 默认分程序切英文规则，
+    // 保持 app_options 为空，完全由用户手动切换中英文。
 
     // 2. 读取 default.custom.yaml 真实方案及按键
     let schemas = scan_actual_installed_schemas(user_dir);
