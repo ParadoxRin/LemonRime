@@ -727,8 +727,8 @@ export function App() {
         <div style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0, flex: 1 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexShrink: 0, paddingRight: '6px' }}>
             <img
-              src="/Rime_logo.svg"
-              alt="Rime Logo"
+              src="/lemon_logo.png"
+              alt="WeaselTune Logo"
               style={{ width: '20px', height: '20px', objectFit: 'contain' }}
             />
             <span style={{ fontSize: '13.5px', fontWeight: 600, color: 'var(--text-main)' }}>

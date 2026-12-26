@@ -12,6 +12,17 @@ interface CandidatePreviewProps {
   onTogglePin?: () => void;
 }
 
+function hexToRgba(hex: string, alpha: number): string {
+  const clean = (hex || '').replace(/[^0-9a-fA-F]/g, '');
+  if (clean.length >= 6) {
+    const r = parseInt(clean.slice(0, 2), 16);
+    const g = parseInt(clean.slice(2, 4), 16);
+    const b = parseInt(clean.slice(4, 6), 16);
+    return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+  }
+  return `rgba(128, 128, 128, ${alpha})`;
+}
+
 export const CandidatePreview: React.FC<CandidatePreviewProps> = ({
   styleConfig,
   activeScheme,
@@ -21,7 +32,7 @@ export const CandidatePreview: React.FC<CandidatePreviewProps> = ({
   isPinned = false,
   onTogglePin,
 }) => {
-  const [previewEnv, setPreviewEnv] = useState<'light' | 'dark'>('light');
+  const [previewEnv, setPreviewEnv] = useState<'light' | 'dark'>('dark');
   const [hilitedIdx, setHilitedIdx] = useState<number>(0);
   const [hoveredIdx, setHoveredIdx] = useState<number | null>(null);
   const [liveTestInput, setLiveTestInput] = useState<string>('');
@@ -32,64 +43,52 @@ export const CandidatePreview: React.FC<CandidatePreviewProps> = ({
       id: 'default',
       name: '默认皮肤',
       author: 'Rime',
-      back_color: '#ECEFF4',
-      text_color: '#2E3440',
-      label_color: '#4C566A',
-      candidate_text_color: '#2E3440',
-      hilited_text_color: '#ECEFF4',
-      hilited_back_color: '#88C0D0',
-      border_color: '#D8DEE9',
-      comment_text_color: '#D08770',
+      back_color: '#262626',
+      text_color: '#F0F0F0',
+      label_color: '#E6E6E6',
+      candidate_text_color: '#F0F0F0',
+      hilited_text_color: '#FFFFFF',
+      hilited_back_color: '#3E3E3E',
+      hilited_candidate_text_color: '#FFFFFF',
+      hilited_candidate_back_color: '#3E3E3E',
+      hilited_label_color: '#FFFFFF',
+      hilited_mark_color: '#60CDFF',
+      shadow_color: '#00000045',
+      border_color: '#3F3F3F',
+      comment_text_color: '#969696',
     };
 
-  const schemaId = (activeSchemaId || 'rime_ice').toLowerCase();
+  const schemaId = (activeSchemaId || 'wanxiang').toLowerCase();
   const isWanxiang = schemaId.includes('wanxiang');
-  const isFrost = schemaId.includes('frost');
-  const isMint = schemaId.includes('mint');
 
   const showSpelling = toggles !== undefined ? Boolean(toggles.spelling_hints) : false;
-  const showDictComment = isWanxiang
-    ? Boolean(toggles?.chinese_english)
-    : isFrost
-      ? !showSpelling && Boolean(toggles?.chinese_english)
-      : isMint
-        ? false
-        : !showSpelling && Boolean(toggles?.dict_comment_chinese_to_english);
-  const showJaComment =
-    !isWanxiang &&
-    !isFrost &&
-    !isMint &&
-    !showSpelling &&
-    !showDictComment &&
-    Boolean(toggles?.dict_comment_chinese_to_japanese);
+  const showDictComment = Boolean(toggles?.chinese_english);
 
   const rawCandidates = isWanxiang
     ? [
-        { num: 1, text: '万象', comment: showSpelling ? 'wàn xiàng' : (showDictComment ? 'myriad' : '') },
-        { num: 2, text: '晚霞', comment: showSpelling ? 'wǎn xiá' : (showDictComment ? 'sunset glow' : '') },
-        { num: 3, text: '玩耍', comment: showSpelling ? 'wán shuǎ' : (showDictComment ? 'play' : '') },
-        { num: 4, text: '完美', comment: showSpelling ? 'wán měi' : (showDictComment ? 'perfect' : '') },
-        { num: 5, text: '玩笑', comment: showSpelling ? 'wán xiào' : (showDictComment ? 'joke' : '') },
-        { num: 6, text: '万岁', comment: showSpelling ? 'wàn suì' : (showDictComment ? 'cheers' : '') },
-        { num: 7, text: '完善', comment: showSpelling ? 'wán shàn' : (showDictComment ? 'improve' : '') },
-        { num: 8, text: '完整', comment: showSpelling ? 'wán zhěng' : (showDictComment ? 'complete' : '') },
-        { num: 9, text: '晚安', comment: showSpelling ? 'wǎn ān' : (showDictComment ? 'good night' : '') },
-        { num: 10, text: '万分', comment: showSpelling ? 'wàn fēn' : (showDictComment ? 'extremely' : '') },
+        { num: 1, text: '万象', comment: showSpelling ? 'wàn xiàng' : showDictComment ? 'myriad' : '' },
+        { num: 2, text: '晚霞', comment: showSpelling ? 'wǎn xiá' : showDictComment ? 'sunset glow' : '' },
+        { num: 3, text: '玩耍', comment: showSpelling ? 'wán shuǎ' : showDictComment ? 'play' : '' },
+        { num: 4, text: '完美', comment: showSpelling ? 'wán měi' : showDictComment ? 'perfect' : '' },
+        { num: 5, text: '玩笑', comment: showSpelling ? 'wán xiào' : showDictComment ? 'joke' : '' },
+        { num: 6, text: '万岁', comment: showSpelling ? 'wàn suì' : showDictComment ? 'cheers' : '' },
+        { num: 7, text: '完善', comment: showSpelling ? 'wán shàn' : showDictComment ? 'improve' : '' },
+        { num: 8, text: '完整', comment: showSpelling ? 'wán zhěng' : showDictComment ? 'complete' : '' },
+        { num: 9, text: '晚安', comment: showSpelling ? 'wǎn ān' : showDictComment ? 'good night' : '' },
       ]
     : [
-        { num: 1, text: '雾凇', comment: showSpelling ? 'wù sōng' : showJaComment ? 'n. 霧氷|むひょう' : (showDictComment ? 'rime; frost' : '') },
-        { num: 2, text: '务必', comment: showSpelling ? 'wù bì' : showJaComment ? 'adv. 必ず|かならず' : (showDictComment ? 'must; surely' : '') },
-        { num: 3, text: '武汉', comment: showSpelling ? 'wǔ hàn' : showJaComment ? 'n. 武漢|ぶかん' : (showDictComment ? 'Wuhan' : '') },
-        { num: 4, text: '物理', comment: showSpelling ? 'wù lǐ' : showJaComment ? 'n. 物理|ぶつり' : (showDictComment ? 'physics' : '') },
-        { num: 5, text: '舞台', comment: showSpelling ? 'wǔ tái' : showJaComment ? 'n. 舞台|ぶたい' : (showDictComment ? 'stage' : '') },
-        { num: 6, text: '武装', comment: showSpelling ? 'wǔ zhuāng' : showJaComment ? 'n. 武装|ぶそう' : (showDictComment ? 'arms; armed' : '') },
-        { num: 7, text: '无线', comment: showSpelling ? 'wú xiàn' : showJaComment ? 'n. 無線|むせん' : (showDictComment ? 'wireless' : '') },
-        { num: 8, text: '无畏', comment: showSpelling ? 'wú wèi' : showJaComment ? 'adj. 恐れを知らない' : (showDictComment ? 'fearless' : '') },
-        { num: 9, text: '无奈', comment: showSpelling ? 'wú nài' : showJaComment ? 'adj. やむを得ない' : (showDictComment ? 'helpless' : '') },
-        { num: 10, text: '无聊', comment: showSpelling ? 'wú liáo' : showJaComment ? 'adj. 退屈|たいくつ' : (showDictComment ? 'boring' : '') },
+        { num: 1, text: '雾凇', comment: showSpelling ? 'wù sōng' : '' },
+        { num: 2, text: '务必', comment: showSpelling ? 'wù bì' : '' },
+        { num: 3, text: '武汉', comment: showSpelling ? 'wǔ hàn' : '' },
+        { num: 4, text: '物理', comment: showSpelling ? 'wù lǐ' : '' },
+        { num: 5, text: '舞台', comment: showSpelling ? 'wǔ tái' : '' },
+        { num: 6, text: '武装', comment: showSpelling ? 'wǔ zhuāng' : '' },
+        { num: 7, text: '无线', comment: showSpelling ? 'wú xiàn' : '' },
+        { num: 8, text: '无畏', comment: showSpelling ? 'wú wèi' : '' },
+        { num: 9, text: '无奈', comment: showSpelling ? 'wú nài' : '' },
       ];
 
-  const pageSize = Math.max(1, Math.min(10, styleConfig.page_size || 5));
+  const pageSize = Math.max(1, Math.min(9, styleConfig.page_size || 7));
   const abbrevLen = styleConfig.candidate_abbreviate_length ?? 0;
   const candidates = rawCandidates.slice(0, pageSize).map((c) => ({
     ...c,
@@ -97,41 +96,45 @@ export const CandidatePreview: React.FC<CandidatePreviewProps> = ({
   }));
   const activeHilitedIdx = hilitedIdx < candidates.length ? hilitedIdx : 0;
 
-  const borderWidth = styleConfig.border_width ?? 0;
+  // 严格按小狼毫 Weasel HorizontalLayout / VerticalLayout 几何公式计算
+  const borderWidth = styleConfig.border_width ?? 1;
   const cornerRadius = styleConfig.corner_radius ?? 8;
-  const marginX = styleConfig.margin_x ?? 8;
+  const hilitedRadius = styleConfig.hilited_corner_radius ?? Math.max(0, cornerRadius - 4);
+  const marginX = styleConfig.margin_x ?? 14;
   const marginY = styleConfig.margin_y ?? 8;
-  const effectiveFontPoint = styleConfig.font_point ?? 14;
-  const effectiveLabelPoint = styleConfig.label_font_point ?? Math.max(10, effectiveFontPoint - 1);
-  const effectiveCommentPoint = styleConfig.comment_font_point ?? Math.max(10, effectiveFontPoint - 1);
-  const effectiveHilitedRadius =
-    styleConfig.hilited_corner_radius !== undefined
-      ? styleConfig.hilited_corner_radius
-      : Math.max(0, cornerRadius - 2);
+  const candSpacing = styleConfig.candidate_spacing ?? 22;
+  const preeditSpacing = styleConfig.spacing ?? 6;
+  const hiliteSpacing = styleConfig.hilite_spacing ?? 4;
 
-  // 真实对齐小狼毫 hilite_padding(_x/_y) 与 hilite_spacing
-  const hilitePad = styleConfig.hilite_padding ?? 6;
+  const hilitePad = styleConfig.hilite_padding ?? 4;
   const hilitePadX = styleConfig.hilite_padding_x ?? hilitePad;
   const hilitePadY = styleConfig.hilite_padding_y ?? hilitePad;
-  const hiliteSpacing = styleConfig.hilite_spacing ?? 6;
+
+  // 外框到高亮胶囊边缘的真实同心间隙（不重复叠加 padding）
+  const outerGapX = Math.max(0, marginX - hilitePadX);
+  const outerGapY = Math.max(0, marginY - hilitePadY);
+  // 相邻两个候选胶囊之间的真实槽距
+  const slotGapX = Math.max(0, candSpacing - 2 * hilitePadX);
+  const slotGapY = Math.max(0, candSpacing - 2 * hilitePadY);
+
+  const fontPoint = styleConfig.font_point ?? 11;
+  const labelPoint = styleConfig.label_font_point ?? Math.max(9, fontPoint - 1);
+  const commentPoint = styleConfig.comment_font_point ?? Math.max(9, fontPoint - 1);
+
   const shadowRadius = styleConfig.shadow_radius ?? 0;
   const shadowOffX = styleConfig.shadow_offset_x ?? 0;
   const shadowOffY = styleConfig.shadow_offset_y ?? 4;
-  const rawShadowColor = currentScheme.shadow_color || '';
+
+  const rawShadowColor = (currentScheme.shadow_color || '').trim();
   const shadowColor = (() => {
-    if (!rawShadowColor) return isDarkPreview ? 'rgba(0, 0, 0, 0.36)' : 'rgba(0, 0, 0, 0.16)';
-    const m = /^#([0-9a-fA-F]{6})$/.exec(rawShadowColor.trim());
-    if (m) {
-      const n = parseInt(m[1], 16);
-      const r = (n >> 16) & 255;
-      const g = (n >> 8) & 255;
-      const b = n & 255;
-      return `rgba(${r}, ${g}, ${b}, ${isDarkPreview ? 0.34 : 0.16})`;
+    if (!rawShadowColor) return isDarkPreview ? 'rgba(0, 0, 0, 0.38)' : 'rgba(0, 0, 0, 0.16)';
+    if (/^#[0-9a-fA-F]{8}$/.test(rawShadowColor)) return rawShadowColor;
+    if (/^#[0-9a-fA-F]{6}$/.test(rawShadowColor)) {
+      return hexToRgba(rawShadowColor, isDarkPreview ? 0.36 : 0.18);
     }
     return rawShadowColor;
   })();
 
-  // align_type 映射
   const alignItemsMap: Record<string, React.CSSProperties['alignItems']> = {
     top: 'flex-start',
     center: 'center',
@@ -139,15 +142,13 @@ export const CandidatePreview: React.FC<CandidatePreviewProps> = ({
   };
   const itemAlign = alignItemsMap[styleConfig.align_type || 'center'] || 'center';
 
-  // linespacing & baseline 映射
   const lineHeightVal =
     styleConfig.linespacing && styleConfig.linespacing !== 0
-      ? Math.max(1.0, 1.25 + styleConfig.linespacing / 100)
-      : 1.25;
+      ? Math.max(1.0, 1.2 + styleConfig.linespacing / 100)
+      : 1.2;
   const baselineShift = styleConfig.baseline ? `${styleConfig.baseline / 10}px` : undefined;
 
-  // preedit_type 映射
-  const rawCode = isWanxiang ? 'wanxiang' : 'wusong';
+  const rawCode = isWanxiang ? 'wan xiang' : 'wu song';
   const preeditText =
     styleConfig.preedit_type === 'preview'
       ? candidates[activeHilitedIdx]?.text || rawCode
@@ -155,180 +156,136 @@ export const CandidatePreview: React.FC<CandidatePreviewProps> = ({
         ? `${candidates[activeHilitedIdx]?.text || ''} (${rawCode})`
         : rawCode;
 
-  // vertical_text 映射
   const isVerticalText = Boolean(styleConfig.vertical_text);
   const writingMode: React.CSSProperties['writingMode'] = isVerticalText
-    ? (styleConfig.vertical_text_left_to_right ? 'vertical-lr' : 'vertical-rl')
+    ? styleConfig.vertical_text_left_to_right
+      ? 'vertical-lr'
+      : 'vertical-rl'
     : 'horizontal-tb';
+
+  const mainFont = styleConfig.font_face || 'Microsoft YaHei UI, Segoe UI Variable Text, Segoe UI Symbol, sans-serif';
+  const labelFont = styleConfig.label_font_face || mainFont;
+  const commentFont = styleConfig.comment_font_face || mainFont;
+  const hoverMode = styleConfig.hover_type || 'semi_hilite';
+  const markText = styleConfig.mark_text ?? '❙';
+
+  const displayCandidates =
+    isVerticalText && styleConfig.vertical_auto_reverse ? [...candidates].reverse() : candidates;
 
   const containerStyle: React.CSSProperties = {
     backgroundColor: currentScheme.back_color,
     border: borderWidth > 0 ? `${borderWidth}px solid ${currentScheme.border_color}` : 'none',
     borderRadius: `${cornerRadius}px`,
-    fontFamily: styleConfig.font_face || 'Segoe UI, Microsoft YaHei UI, sans-serif',
-    // shadow_radius === 0 时严格不画假阴影，完全对齐真实小狼毫
+    fontFamily: mainFont,
     boxShadow:
       shadowRadius > 0
         ? `${shadowOffX}px ${shadowOffY}px ${shadowRadius * 2}px ${shadowColor}`
         : 'none',
-    padding: `${marginY}px ${marginX}px`,
+    padding: `${outerGapY}px ${outerGapX}px`,
     minWidth: styleConfig.min_width ? `${styleConfig.min_width}px` : undefined,
     maxWidth: styleConfig.max_width ? `${styleConfig.max_width}px` : undefined,
     minHeight: styleConfig.min_height ? `${styleConfig.min_height}px` : undefined,
     maxHeight: styleConfig.max_height ? `${styleConfig.max_height}px` : undefined,
     display: 'inline-flex',
     flexDirection: 'column',
-    gap: `${styleConfig.spacing ?? 4}px`,
+    gap: `${preeditSpacing}px`,
     flexShrink: 0,
-    overflow: 'hidden',
     writingMode,
     WebkitFontSmoothing: styleConfig.antialias_mode === 'aliased' ? 'none' : 'antialiased',
-    transition: 'all 0.18s cubic-bezier(0.16, 1, 0.3, 1)',
+    transition: 'background-color 0.16s ease, border-color 0.16s ease, border-radius 0.12s ease',
   };
 
-  const hoverMode = styleConfig.hover_type || 'semi_hilite';
-  const markText = styleConfig.mark_text ?? '|';
-
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+      {/* 顶部控制条 */}
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-          <span style={{ fontSize: '15px', fontWeight: 700, color: 'var(--text-main)', letterSpacing: '-0.2px' }}>
+          <span style={{ fontSize: '14px', fontWeight: 700, color: 'var(--text-main)' }}>
             实时候选框模拟器
           </span>
-          <span style={{ fontSize: '11px', color: 'var(--text-dim)' }}>
-            （可点击候选词切换高亮 / 悬停测试 hover_type）
+          <span style={{ fontSize: '11.5px', color: 'var(--text-dim)' }}>
+            {styleConfig.horizontal ? '横排' : '竖排'} · {isDarkPreview ? '深色' : '浅色'}（{currentScheme.name}）
           </span>
         </div>
-        <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
+
+        <div style={{ display: 'flex', gap: '6px', alignItems: 'center', flexWrap: 'wrap' }}>
           {onTogglePin && (
             <button
               type="button"
               onClick={onTogglePin}
+              className="win11-btn"
               style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '5px',
-                fontSize: '12px',
-                padding: '3px 10px',
-                borderRadius: '6px',
-                cursor: 'pointer',
-                fontWeight: 600,
-                border: isPinned ? '1px solid rgba(56, 189, 248, 0.5)' : '1px solid var(--border)',
-                backgroundColor: isPinned ? 'rgba(56, 189, 248, 0.16)' : 'var(--bg-tertiary)',
-                color: isPinned ? '#38bdf8' : 'var(--text-main)',
-                transition: 'all 0.15s ease',
+                borderColor: isPinned ? 'var(--accent)' : undefined,
+                color: isPinned ? 'var(--accent)' : undefined,
               }}
-              title={isPinned ? '点击取消置顶，模拟器将随页面滚动' : '点击置顶模拟器，向下调整颜色/字体/间距时始终可见'}
             >
-              {isPinned ? <Pin size={13} /> : <PinOff size={13} />}
-              <span>{isPinned ? '已置顶' : '置顶预览'}</span>
+              {isPinned ? <Pin size={12} /> : <PinOff size={12} />}
+              <span>{isPinned ? '已置顶' : '置顶'}</span>
             </button>
           )}
           <button
             type="button"
             onClick={() => setPreviewEnv((m) => (m === 'light' ? 'dark' : 'light'))}
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '5px',
-              fontSize: '12px',
-              padding: '3px 10px',
-              borderRadius: '6px',
-              cursor: 'pointer',
-              fontWeight: 600,
-              border: isDarkPreview ? '1px solid rgba(167, 139, 250, 0.5)' : '1px solid var(--border)',
-              backgroundColor: isDarkPreview ? 'rgba(139, 92, 246, 0.18)' : 'var(--bg-tertiary)',
-              color: isDarkPreview ? '#c4b5fd' : 'var(--text-main)',
-              transition: 'all 0.15s ease',
-            }}
-            title={
-              isDarkPreview
-                ? '点击切换回亮色系统环境与亮色皮肤 (color_scheme) 预览'
-                : '点击模拟 Windows 暗色主题环境与暗色皮肤 (color_scheme_dark) 预览'
-            }
+            className="win11-btn"
           >
-            {isDarkPreview ? <Moon size={13} /> : <Sun size={13} />}
-            <span>{isDarkPreview ? '模拟暗色中' : '模拟暗色主题'}</span>
+            {isDarkPreview ? <Sun size={12} /> : <Moon size={12} />}
+            <span>{isDarkPreview ? '切浅色预览' : '切深色预览'}</span>
           </button>
-          <span
-            style={{
-              fontSize: '12px',
-              color: styleConfig.inline_preedit ? '#38bdf8' : '#fbbf24',
-              background: 'var(--bg-tertiary)',
-              padding: '3px 10px',
-              borderRadius: '6px',
-              border: '1px solid var(--border)',
-              fontWeight: 600,
-            }}
-          >
-            {styleConfig.inline_preedit ? '行内预编辑: 开' : '行内预编辑: 关'}
-          </span>
-          <span
-            style={{
-              fontSize: '12px',
-              color: 'var(--text-muted)',
-              background: 'var(--bg-tertiary)',
-              padding: '3px 10px',
-              borderRadius: '6px',
-              border: '1px solid var(--border)',
-            }}
-          >
-            {styleConfig.horizontal ? '横排' : '竖排'} · {isDarkPreview ? '暗色' : '亮色'}: {currentScheme.name}
-          </span>
         </div>
       </div>
 
+      {/* Win11 模拟桌面画布 */}
       <div
         style={{
-          background: isDarkPreview
-            ? 'radial-gradient(circle at 50% 0%, #1e293b 0%, #0f172a 75%)'
-            : 'radial-gradient(circle at 50% 0%, #f1f5f9 0%, #e2e8f0 100%)',
-          borderRadius: '14px',
-          padding: isPinned ? '16px 20px' : '24px 20px',
+          position: 'relative',
+          minHeight: styleConfig.horizontal ? '138px' : '220px',
+          borderRadius: '8px',
+          padding: '16px 20px 26px 20px',
           display: 'flex',
           flexDirection: 'column',
           alignItems: 'center',
           justifyContent: 'center',
-          gap: isPinned ? '12px' : '16px',
-          border: isDarkPreview ? '1px solid rgba(148, 163, 184, 0.25)' : '1px solid rgba(15, 23, 42, 0.12)',
-          minHeight: isPinned ? 'auto' : '170px',
-          overflow: 'hidden',
-          transition: 'background 0.2s ease, border-color 0.2s ease, padding 0.2s ease',
+          gap: '10px',
+          overflowX: 'auto',
+          border: '1px solid var(--border)',
+          background: isDarkPreview
+            ? 'radial-gradient(circle at 20% 15%, rgba(56, 130, 210, 0.22), transparent 52%), radial-gradient(circle at 82% 85%, rgba(92, 118, 168, 0.18), transparent 48%), linear-gradient(145deg, #1b1f26 0%, #14171c 100%)'
+            : 'radial-gradient(circle at 20% 15%, rgba(0, 120, 212, 0.14), transparent 52%), radial-gradient(circle at 82% 85%, rgba(120, 168, 224, 0.16), transparent 48%), linear-gradient(145deg, #eef3f8 0%, #dde6f0 100%)',
         }}
       >
-        {/* 真实打字测试框（点击可直接唤起本机真实小狼毫候选框，与下方模拟器同屏对比） */}
+        {/* 内置真小狼毫对照输入框（外观模拟 Win11 编辑器行内预编辑光标行） */}
         <div
           style={{
             display: 'flex',
             alignItems: 'center',
             gap: '8px',
-            backgroundColor: isDarkPreview ? '#1e293b' : '#ffffff',
-            padding: '6px 12px',
-            borderRadius: '8px',
-            border: isDarkPreview ? '1px solid rgba(148, 163, 184, 0.28)' : '1px solid rgba(15, 23, 42, 0.12)',
-            boxShadow: isDarkPreview ? '0 4px 12px rgba(0, 0, 0, 0.35)' : '0 2px 6px rgba(15, 23, 42, 0.06)',
-            width: 'min(520px, 100%)',
+            width: '100%',
+            maxWidth: '460px',
+            padding: '5px 10px',
+            borderRadius: '6px',
+            backgroundColor: isDarkPreview ? 'rgba(32, 32, 32, 0.78)' : 'rgba(255, 255, 255, 0.85)',
+            border: isDarkPreview ? '1px solid rgba(255,255,255,0.1)' : '1px solid rgba(0,0,0,0.09)',
+            backdropFilter: 'blur(8px)',
           }}
         >
-          <Keyboard size={14} color="#38bdf8" style={{ flexShrink: 0 }} />
+          <Keyboard size={13} color={isDarkPreview ? '#9e9e9e' : '#5c5c5c'} style={{ flexShrink: 0 }} />
           <input
             type="text"
             value={liveTestInput}
             onChange={(e) => setLiveTestInput(e.target.value)}
             placeholder={
               styleConfig.inline_preedit
-                ? `点此直接用真实小狼毫打字对比效果（行内预编辑: ${preeditText}）`
-                : '点此直接用真实小狼毫打字，与下方模拟候选框同屏对比'
+                ? `点此用真实小狼毫打字 1:1 对照（行内编码：${rawCode}）`
+                : '点此用真实小狼毫打字 1:1 对照'
             }
             style={{
               flex: 1,
               border: 'none',
               outline: 'none',
               background: 'transparent',
-              color: isDarkPreview ? '#f1f5f9' : '#1e293b',
-              fontSize: '13px',
-              fontFamily: styleConfig.font_face || 'inherit',
+              fontSize: '12px',
+              color: isDarkPreview ? '#f0f0f0' : '#1b1b1b',
+              fontFamily: 'Segoe UI Variable Text, Microsoft YaHei UI, sans-serif',
             }}
           />
           {liveTestInput && (
@@ -336,12 +293,12 @@ export const CandidatePreview: React.FC<CandidatePreviewProps> = ({
               type="button"
               onClick={() => setLiveTestInput('')}
               style={{
-                fontSize: '11px',
-                color: isDarkPreview ? '#94a3b8' : '#64748b',
-                background: 'none',
                 border: 'none',
+                background: 'transparent',
+                color: isDarkPreview ? '#9e9e9e' : '#6b6b6b',
+                fontSize: '11px',
                 cursor: 'pointer',
-                padding: '2px 4px',
+                padding: '0 4px',
               }}
             >
               清空
@@ -349,169 +306,172 @@ export const CandidatePreview: React.FC<CandidatePreviewProps> = ({
           )}
         </div>
 
-        {/* 小狼毫浮动候选框模拟器本体 */}
-        <div
-          style={{
-            width: '100%',
-            overflowX: 'auto',
-            overflowY: 'hidden',
-            display: 'flex',
-            justifyContent: 'safe center',
-            padding: shadowRadius > 0 ? `${Math.max(8, shadowRadius)}px 12px` : '4px 8px',
-          }}
-        >
-          <div style={containerStyle}>
-            {/* 关闭 inline_preedit 时：在候选框顶部显示编码区 */}
-            {!styleConfig.inline_preedit && (
-              <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-                <span
-                  style={{
-                    color: currentScheme.hilited_text_color || currentScheme.text_color,
-                    backgroundColor: currentScheme.hilited_back_color || 'transparent',
-                    padding: `${Math.max(2, Math.floor(hilitePad / 2))}px ${hilitePad}px`,
-                    borderRadius: `${effectiveHilitedRadius}px`,
-                    fontWeight: 400,
-                    fontSize: `${effectiveFontPoint}pt`,
-                    lineHeight: lineHeightVal,
-                    whiteSpace: 'nowrap',
-                  }}
-                >
-                  {preeditText}
-                </span>
-                <span
-                  style={{
-                    fontSize: `${effectiveLabelPoint}pt`,
-                    color: currentScheme.text_color,
-                    lineHeight: 1,
-                    userSelect: 'none',
-                  }}
-                >
-                  ^
-                </span>
-              </div>
-            )}
-
-            {/* 候选词序列 */}
+        {/* 1:1 几何高精度小狼毫候选框 */}
+        <div style={containerStyle}>
+          {/* 非行内预编辑时，在候选框内渲染真实编码栏 */}
+          {!styleConfig.inline_preedit && (
             <div
               style={{
                 display: 'flex',
-                flexDirection: styleConfig.horizontal ? 'row' : 'column',
-                alignItems: styleConfig.horizontal ? itemAlign : 'stretch',
-                gap: `${styleConfig.candidate_spacing ?? (styleConfig.horizontal ? 12 : 6)}px`,
+                alignItems: 'center',
+                padding: `${Math.max(1, hilitePadY - 1)}px ${hilitePadX}px`,
+                fontSize: `${fontPoint}pt`,
+                lineHeight: lineHeightVal,
+                color: currentScheme.text_color,
+                borderBottom: `1px solid ${hexToRgba(currentScheme.border_color, 0.45)}`,
               }}
             >
-              {candidates.map((cand, idx) => {
-                const isHilited = idx === activeHilitedIdx;
-                const isHovered = hoveredIdx === idx && !isHilited;
-                const applyFullHover = isHovered && hoverMode === 'hilite';
-                const applySemiHover = isHovered && hoverMode === 'semi_hilite';
+              <span
+                style={{
+                  backgroundColor: currentScheme.hilited_back_color,
+                  color: currentScheme.hilited_text_color,
+                  padding: '1px 5px',
+                  borderRadius: `${Math.max(2, hilitedRadius - 1)}px`,
+                }}
+              >
+                {preeditText}
+              </span>
+            </div>
+          )}
 
-                const hiliteBg = currentScheme.hilited_candidate_back_color || currentScheme.hilited_back_color;
-                const candBack = isHilited || applyFullHover
-                  ? hiliteBg
+          {/* 候选词列表区 */}
+          <div
+            style={{
+              display: 'flex',
+              flexDirection: styleConfig.horizontal ? 'row' : 'column',
+              flexWrap: isVerticalText && styleConfig.vertical_text_with_wrap ? 'wrap' : 'nowrap',
+              gap: styleConfig.horizontal ? `${slotGapX}px` : `${slotGapY}px`,
+              alignItems: styleConfig.horizontal ? 'stretch' : 'stretch',
+            }}
+          >
+            {displayCandidates.map((cand, idx) => {
+              const isHilited = idx === activeHilitedIdx;
+              const isHovered = hoveredIdx === idx && !isHilited;
+              const applyFullHover = isHovered && hoverMode === 'hilite';
+              const applySemiHover = isHovered && hoverMode === 'semi_hilite';
+
+              const hiliteBack = currentScheme.hilited_candidate_back_color || currentScheme.hilited_back_color;
+              const candBack =
+                isHilited || applyFullHover
+                  ? hiliteBack
                   : applySemiHover
-                    ? `${hiliteBg}88`
+                    ? hexToRgba(hiliteBack, 0.5)
                     : 'transparent';
-                const candText = isHilited || applyFullHover
-                  ? (currentScheme.hilited_candidate_text_color || currentScheme.hilited_text_color || currentScheme.text_color)
-                  : currentScheme.candidate_text_color;
-                const candLabel = isHilited || applyFullHover
-                  ? (currentScheme.hilited_label_color || currentScheme.hilited_candidate_text_color || currentScheme.hilited_text_color || currentScheme.label_color)
-                  : currentScheme.label_color;
-                const candComment = isHilited || applyFullHover
-                  ? (currentScheme.hilited_comment_text_color || currentScheme.candidate_text_color)
-                  : (currentScheme.comment_text_color || currentScheme.label_color || currentScheme.candidate_text_color);
 
-                return (
-                  <div
-                    key={cand.num}
-                    onClick={() => setHilitedIdx(idx)}
-                    onMouseEnter={() => setHoveredIdx(idx)}
-                    onMouseLeave={() => setHoveredIdx(null)}
+              const candText =
+                isHilited || applyFullHover
+                  ? currentScheme.hilited_candidate_text_color || currentScheme.hilited_text_color
+                  : currentScheme.candidate_text_color;
+
+              const candLabel =
+                isHilited || applyFullHover
+                  ? currentScheme.hilited_label_color ||
+                    currentScheme.hilited_candidate_text_color ||
+                    currentScheme.hilited_text_color ||
+                    currentScheme.label_color
+                  : currentScheme.label_color;
+
+              const candComment =
+                isHilited || applyFullHover
+                  ? currentScheme.hilited_comment_text_color || currentScheme.candidate_text_color
+                  : currentScheme.comment_text_color || currentScheme.label_color;
+
+              return (
+                <div
+                  key={cand.num}
+                  onClick={() => setHilitedIdx(idx)}
+                  onMouseEnter={() => setHoveredIdx(idx)}
+                  onMouseLeave={() => setHoveredIdx(null)}
+                  style={{
+                    display: 'flex',
+                    alignItems: itemAlign,
+                    gap: `${hiliteSpacing}px`,
+                    padding: `${hilitePadY}px ${hilitePadX}px`,
+                    borderRadius: `${hilitedRadius}px`,
+                    backgroundColor: candBack,
+                    color: candText,
+                    cursor: 'pointer',
+                    fontSize: `${fontPoint}pt`,
+                    lineHeight: lineHeightVal,
+                    whiteSpace: 'nowrap',
+                    transition: 'background-color 0.08s ease',
+                  }}
+                >
+                  {/* 真实字体渲染 mark_text（不做假色块替换） */}
+                  {isHilited && markText !== '' && (
+                    <span
+                      style={{
+                        color: currentScheme.hilited_mark_color || candLabel,
+                        fontFamily: mainFont,
+                        fontSize: `${fontPoint}pt`,
+                        lineHeight: 1,
+                        flexShrink: 0,
+                      }}
+                    >
+                      {markText}
+                    </span>
+                  )}
+
+                  {/* 序号 */}
+                  <span
                     style={{
-                      display: 'flex',
-                      alignItems: itemAlign,
-                      gap: `${hiliteSpacing}px`,
-                      padding: `${Math.max(2, hilitePadY)}px ${Math.max(4, hilitePadX)}px`,
-                      borderRadius: `${effectiveHilitedRadius}px`,
-                      backgroundColor: candBack,
-                      color: candText,
-                      cursor: 'pointer',
-                      fontSize: `${effectiveFontPoint}pt`,
-                      lineHeight: lineHeightVal,
-                      whiteSpace: 'nowrap',
-                      transition: 'background-color 0.1s ease',
+                      fontFamily: labelFont,
+                      fontSize: `${labelPoint}pt`,
+                      color: candLabel,
+                      lineHeight: 1,
+                      position: baselineShift ? 'relative' : undefined,
+                      top: baselineShift,
                     }}
                   >
-                    {/* 高亮候选词标记（按 mark_text 实际配置区分渲染） */}
-                    {isHilited && markText !== '' && (
-                      markText === '|' || markText === '❙' || markText === '▎' ? (
-                        <span
-                          style={{
-                            display: 'inline-block',
-                            width: markText === '▎' ? '5px' : markText === '❙' ? '3px' : '1.5px',
-                            height: `${Math.max(12, effectiveFontPoint)}px`,
-                            borderRadius: markText === '▎' ? '1px' : '2px',
-                            marginRight: markText === '▎' ? '4px' : undefined,
-                            backgroundColor: currentScheme.hilited_mark_color || candLabel,
-                            flexShrink: 0,
-                          }}
-                        />
-                      ) : (
-                        <span
-                          style={{
-                            color: currentScheme.hilited_mark_color || candLabel,
-                            fontSize: `${effectiveLabelPoint}pt`,
-                            flexShrink: 0,
-                          }}
-                        >
-                          {markText}
-                        </span>
-                      )
-                    )}
+                    {(styleConfig.label_format ?? '%s').replace('%s', String(cand.num))}
+                  </span>
 
-                    {/* 序号（严格按照 label_format 渲染） */}
+                  {/* 候选字 */}
+                  <span
+                    style={{
+                      fontFamily: mainFont,
+                      fontWeight: 400,
+                      lineHeight: lineHeightVal,
+                      position: baselineShift ? 'relative' : undefined,
+                      top: baselineShift,
+                    }}
+                  >
+                    {cand.text}
+                  </span>
+
+                  {/* 拼音注释 / 释义 */}
+                  {cand.comment && (
                     <span
                       style={{
-                        fontFamily: styleConfig.label_font_face || styleConfig.font_face || 'inherit',
-                        fontSize: `${effectiveLabelPoint}pt`,
-                        color: candLabel,
-                        position: baselineShift ? 'relative' : undefined,
-                        top: baselineShift,
+                        fontFamily: commentFont,
+                        fontSize: `${commentPoint}pt`,
+                        color: candComment,
+                        lineHeight: 1,
+                        marginLeft: '1px',
                       }}
                     >
-                      {(styleConfig.label_format ?? '%s').replace('%s', String(cand.num))}
+                      {cand.comment}
                     </span>
-
-                    {/* 候选字 */}
-                    <span
-                      style={{
-                        fontWeight: 400,
-                        position: baselineShift ? 'relative' : undefined,
-                        top: baselineShift,
-                      }}
-                    >
-                      {cand.text}
-                    </span>
-
-                    {/* 拼音注释 / 释义 */}
-                    {cand.comment && (
-                      <span
-                        style={{
-                          fontFamily: styleConfig.comment_font_face || styleConfig.font_face || 'inherit',
-                          fontSize: `${effectiveCommentPoint}pt`,
-                          color: candComment,
-                          marginLeft: '2px',
-                        }}
-                      >
-                        {cand.comment}
-                      </span>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
+                  )}
+                </div>
+              );
+            })}
           </div>
+        </div>
+
+        {/* 右下角实时几何参数标尺 */}
+        <div
+          className="mono"
+          style={{
+            position: 'absolute',
+            right: '10px',
+            bottom: '6px',
+            fontSize: '10.5px',
+            color: isDarkPreview ? 'rgba(255,255,255,0.42)' : 'rgba(0,0,0,0.45)',
+            userSelect: 'none',
+          }}
+        >
+          同心缝 {outerGapX}×{outerGapY}px · 槽距 {styleConfig.horizontal ? slotGapX : slotGapY}px · R {cornerRadius}/{hilitedRadius}px
         </div>
       </div>
     </div>
