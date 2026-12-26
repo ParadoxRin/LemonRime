@@ -1497,17 +1497,21 @@ pub fn build_effective_page_keys_yaml_with_disabled(
     let is_wanxiang = schema_id.starts_with("wanxiang");
     let u_path = Path::new(user_dir);
     let build_schema = u_path.join("build").join(format!("{}.schema.yaml", schema_id));
+    let root_schema = u_path.join(format!("{}.schema.yaml", schema_id));
     let mut base_bindings: Option<Vec<serde_yaml::Value>> = None;
 
-    if build_schema.exists() {
-        if let Ok(c) = fs::read_to_string(&build_schema) {
-            if let Ok(val) = serde_yaml::from_str::<serde_yaml::Value>(&c) {
-                if let Some(seq) = val
-                    .get("key_binder")
-                    .and_then(|kb| kb.get("bindings"))
-                    .and_then(|b| b.as_sequence())
-                {
-                    base_bindings = Some(seq.clone());
+    for candidate in [&build_schema, &root_schema] {
+        if candidate.exists() {
+            if let Ok(c) = fs::read_to_string(candidate) {
+                if let Ok(val) = serde_yaml::from_str::<serde_yaml::Value>(&c) {
+                    if let Some(seq) = val
+                        .get("key_binder")
+                        .and_then(|kb| kb.get("bindings"))
+                        .and_then(|b| b.as_sequence())
+                    {
+                        base_bindings = Some(seq.clone());
+                        break;
+                    }
                 }
             }
         }
@@ -5237,7 +5241,7 @@ pub fn get_schema_toggles_and_fuzzy(user_dir: &str, schema_id: &str) -> SchemaSt
                 if let Some(b) = detect_schema_switch_state(&val, user_dir, schema_id, &["emoji", "emoji_suggestion"]) {
                     toggles.emoji = b;
                 }
-                if let Some(b) = detect_schema_switch_state(&val, user_dir, schema_id, &["chinese_english"]) { toggles.chinese_english = b; }
+                if let Some(b) = detect_schema_switch_state(&val, user_dir, schema_id, &["chinese_english", "english_chinese"]) { toggles.chinese_english = b; }
                 if let Some(b) = detect_schema_switch_state(&val, user_dir, schema_id, &["mars"]) { toggles.mars = b; }
                 if let Some(b) = detect_schema_switch_state(&val, user_dir, schema_id, &["chaifen"]) { toggles.chaifen = b; }
                 if let Some(b) = detect_schema_switch_state(&val, user_dir, schema_id, &["pin_cand"]) { toggles.pin_cand = b; }
@@ -5281,18 +5285,33 @@ pub fn get_schema_toggles_and_fuzzy(user_dir: &str, schema_id: &str) -> SchemaSt
                         }
                     }
 
-                    if let Some(algebra) = patch.get("speller/algebra").or_else(|| patch.get("speller/algebra/+")) {
-                        let text = serde_yaml::to_string(algebra).unwrap_or_default();
-                        if text.contains("derive/^([zcs])h/$1/") { fuzzy.z_zh = true; fuzzy.c_ch = true; fuzzy.s_sh = true; }
-                        if text.contains("derive/^l/n/") { fuzzy.l_n = true; }
-                        if text.contains("derive/^f/h/") { fuzzy.f_h = true; }
-                        if text.contains("derive/^l/r/") { fuzzy.l_r = true; }
-                        if text.contains("derive/an$/ang/") { fuzzy.an_ang = true; }
-                        if text.contains("derive/en$/eng/") { fuzzy.en_eng = true; }
-                        if text.contains("derive/in$/ing/") { fuzzy.in_ing = true; }
-                        if text.contains("derive/ian$/iang/") { fuzzy.ian_iang = true; }
-                        if text.contains("derive/uan$/uang/") { fuzzy.uan_uang = true; }
-                        if text.contains("derive/ong$/on/") || text.contains("derive/uen$/un/") { fuzzy.common_typos = true; }
+                    let mut algebra_text = String::new();
+                    if let Some(a1) = patch.get("speller/algebra") {
+                        algebra_text.push_str(&serde_yaml::to_string(a1).unwrap_or_default());
+                    }
+                    if let Some(a2) = patch.get("speller/algebra/+") {
+                        algebra_text.push_str(&serde_yaml::to_string(a2).unwrap_or_default());
+                    }
+                    if !algebra_text.is_empty() {
+                        if algebra_text.contains("derive/^([zcs])h/$1/") {
+                            fuzzy.z_zh = true;
+                            fuzzy.c_ch = true;
+                            fuzzy.s_sh = true;
+                        }
+                        if algebra_text.contains("derive/^zh/z/") { fuzzy.z_zh = true; }
+                        if algebra_text.contains("derive/^ch/c/") { fuzzy.c_ch = true; }
+                        if algebra_text.contains("derive/^sh/s/") { fuzzy.s_sh = true; }
+                        if algebra_text.contains("derive/^l/n/") { fuzzy.l_n = true; }
+                        if algebra_text.contains("derive/^f/h/") { fuzzy.f_h = true; }
+                        if algebra_text.contains("derive/^l/r/") { fuzzy.l_r = true; }
+                        if algebra_text.contains("derive/an$/ang/") { fuzzy.an_ang = true; }
+                        if algebra_text.contains("derive/en$/eng/") { fuzzy.en_eng = true; }
+                        if algebra_text.contains("derive/in$/ing/") { fuzzy.in_ing = true; }
+                        if algebra_text.contains("derive/ian$/iang/") { fuzzy.ian_iang = true; }
+                        if algebra_text.contains("derive/uan$/uang/") { fuzzy.uan_uang = true; }
+                        if algebra_text.contains("derive/ong$/on/") || algebra_text.contains("derive/uen$/un/") {
+                            fuzzy.common_typos = true;
+                        }
                     }
 
                     let patch_text = serde_yaml::to_string(patch).unwrap_or_default();
@@ -5897,7 +5916,7 @@ pub fn load_unified_config(user_dir: &str) -> UnifiedFullConfig {
                     if let Some(b) = detect_schema_switch_state(&val, user_dir, sid, &["emoji", "emoji_suggestion"]) {
                         rime_ice_toggles.emoji = b;
                     }
-                    if let Some(b) = detect_schema_switch_state(&val, user_dir, sid, &["chinese_english"]) { rime_ice_toggles.chinese_english = b; }
+                    if let Some(b) = detect_schema_switch_state(&val, user_dir, sid, &["chinese_english", "english_chinese"]) { rime_ice_toggles.chinese_english = b; }
                     if let Some(b) = detect_schema_switch_state(&val, user_dir, sid, &["mars"]) { rime_ice_toggles.mars = b; }
                     if let Some(b) = detect_schema_switch_state(&val, user_dir, sid, &["chaifen"]) { rime_ice_toggles.chaifen = b; }
                     if let Some(b) = detect_schema_switch_state(&val, user_dir, sid, &["pin_cand"]) { rime_ice_toggles.pin_cand = b; }
@@ -5991,45 +6010,76 @@ pub fn load_unified_config(user_dir: &str) -> UnifiedFullConfig {
                             rime_ice_toggles.grammar_collocation_min_length = min_l as u32;
                         }
 
-                        // 模糊音探测
-                        if let Some(algebra) = patch.get("speller/algebra").or_else(|| patch.get("speller/algebra/+")) {
-                            let text = serde_yaml::to_string(algebra).unwrap_or_default();
-                            if text.contains("derive/^([zcs])h/$1/") { fuzzy_pinyin.z_zh = true; fuzzy_pinyin.c_ch = true; fuzzy_pinyin.s_sh = true; }
-                            if text.contains("derive/^l/n/") { fuzzy_pinyin.l_n = true; }
-                            if text.contains("derive/^f/h/") { fuzzy_pinyin.f_h = true; }
-                            if text.contains("derive/^l/r/") { fuzzy_pinyin.l_r = true; }
-                            if text.contains("derive/an$/ang/") { fuzzy_pinyin.an_ang = true; }
-                            if text.contains("derive/en$/eng/") { fuzzy_pinyin.en_eng = true; }
-                            if text.contains("derive/in$/ing/") { fuzzy_pinyin.in_ing = true; }
-                            if text.contains("derive/ian$/iang/") { fuzzy_pinyin.ian_iang = true; }
-                            if text.contains("derive/uan$/uang/") { fuzzy_pinyin.uan_uang = true; }
+                        // 模糊音探测（同时合并读取 speller/algebra 与 speller/algebra/+，避免万象基础 algebra 遮蔽追加模糊音）
+                        let mut algebra_text = String::new();
+                        if let Some(a1) = patch.get("speller/algebra") {
+                            algebra_text.push_str(&serde_yaml::to_string(a1).unwrap_or_default());
+                        }
+                        if let Some(a2) = patch.get("speller/algebra/+") {
+                            algebra_text.push_str(&serde_yaml::to_string(a2).unwrap_or_default());
+                        }
+                        if !algebra_text.is_empty() {
+                            if algebra_text.contains("derive/^([zcs])h/$1/") {
+                                fuzzy_pinyin.z_zh = true;
+                                fuzzy_pinyin.c_ch = true;
+                                fuzzy_pinyin.s_sh = true;
+                            }
+                            if algebra_text.contains("derive/^zh/z/") { fuzzy_pinyin.z_zh = true; }
+                            if algebra_text.contains("derive/^ch/c/") { fuzzy_pinyin.c_ch = true; }
+                            if algebra_text.contains("derive/^sh/s/") { fuzzy_pinyin.s_sh = true; }
+                            if algebra_text.contains("derive/^l/n/") { fuzzy_pinyin.l_n = true; }
+                            if algebra_text.contains("derive/^f/h/") { fuzzy_pinyin.f_h = true; }
+                            if algebra_text.contains("derive/^l/r/") { fuzzy_pinyin.l_r = true; }
+                            if algebra_text.contains("derive/an$/ang/") { fuzzy_pinyin.an_ang = true; }
+                            if algebra_text.contains("derive/en$/eng/") { fuzzy_pinyin.en_eng = true; }
+                            if algebra_text.contains("derive/in$/ing/") { fuzzy_pinyin.in_ing = true; }
+                            if algebra_text.contains("derive/ian$/iang/") { fuzzy_pinyin.ian_iang = true; }
+                            if algebra_text.contains("derive/uan$/uang/") { fuzzy_pinyin.uan_uang = true; }
+                            if algebra_text.contains("derive/ong$/on/") || algebra_text.contains("derive/uen$/un/") {
+                                fuzzy_pinyin.common_typos = true;
+                            }
                         }
 
-                        // 翻页按键多选探测（仅检查 key_binder/bindings 字段，避免误匹配其他配置）
+                        // 翻页按键多选探测（精确匹配 key_binder/bindings 中 send 为 Page_Up/Page_Down 的项，避免被小键盘 period/minus 误触发）
                         let key_text = serde_yaml::to_string(patch).unwrap_or_default();
+                        let detect_paging_in_seq = |kb_val: &serde_yaml::Value, out: &mut Vec<String>| {
+                            if let Some(seq) = kb_val.as_sequence() {
+                                let mut has_comma = false;
+                                let mut has_period = false;
+                                let mut has_minus = false;
+                                let mut has_equal = false;
+                                let mut has_bracket = false;
+                                for item in seq {
+                                    let Some(m) = item.as_mapping() else { continue };
+                                    let accept = m.get(&serde_yaml::Value::String("accept".to_string())).and_then(|v| v.as_str()).unwrap_or("");
+                                    let send = m.get(&serde_yaml::Value::String("send".to_string())).and_then(|v| v.as_str()).unwrap_or("");
+                                    if send == "Page_Up" || send == "Page_Down" {
+                                        match accept {
+                                            "comma" => has_comma = true,
+                                            "period" => has_period = true,
+                                            "minus" => has_minus = true,
+                                            "equal" => has_equal = true,
+                                            "bracketleft" | "bracketright" => has_bracket = true,
+                                            _ => {}
+                                        }
+                                    }
+                                }
+                                if has_comma && has_period && !out.contains(&"comma_period".to_string()) {
+                                    out.push("comma_period".to_string());
+                                }
+                                if has_minus && has_equal && !out.contains(&"minus_equal".to_string()) {
+                                    out.push("minus_equal".to_string());
+                                }
+                                if has_bracket && !out.contains(&"bracket".to_string()) {
+                                    out.push("bracket".to_string());
+                                }
+                            }
+                        };
                         if let Some(kb_val) = patch.get("key_binder/bindings") {
                             has_explicit_key_bindings = true;
-                            let kb_text = serde_yaml::to_string(kb_val).unwrap_or_default();
-                            if kb_text.contains("comma") && kb_text.contains("period") && !detected_page_keys.contains(&"comma_period".to_string()) {
-                                detected_page_keys.push("comma_period".to_string());
-                            }
-                            if kb_text.contains("minus") && kb_text.contains("equal") && !detected_page_keys.contains(&"minus_equal".to_string()) {
-                                detected_page_keys.push("minus_equal".to_string());
-                            }
-                            if (kb_text.contains("bracketleft") || kb_text.contains("bracketright")) && !detected_page_keys.contains(&"bracket".to_string()) {
-                                detected_page_keys.push("bracket".to_string());
-                            }
+                            detect_paging_in_seq(kb_val, &mut detected_page_keys);
                         } else if let Some(kb_val) = patch.get("key_binder/bindings/+") {
-                            let kb_text = serde_yaml::to_string(kb_val).unwrap_or_default();
-                            if kb_text.contains("comma") && kb_text.contains("period") && !detected_page_keys.contains(&"comma_period".to_string()) {
-                                detected_page_keys.push("comma_period".to_string());
-                            }
-                            if kb_text.contains("minus") && kb_text.contains("equal") && !detected_page_keys.contains(&"minus_equal".to_string()) {
-                                detected_page_keys.push("minus_equal".to_string());
-                            }
-                            if (kb_text.contains("bracketleft") || kb_text.contains("bracketright")) && !detected_page_keys.contains(&"bracket".to_string()) {
-                                detected_page_keys.push("bracket".to_string());
-                            }
+                            detect_paging_in_seq(kb_val, &mut detected_page_keys);
                         }
 
                         // 词库探测
@@ -6948,9 +6998,22 @@ pub fn save_unified_config(user_dir: &str, config: UnifiedFullConfig) -> Result<
 
     // 3. 通用补丁片段准备：模糊音与翻页按键多选绑定
     let mut fuzzy_rules = Vec::new();
-    if config.fuzzy_pinyin.z_zh {
+    if config.fuzzy_pinyin.z_zh && config.fuzzy_pinyin.c_ch && config.fuzzy_pinyin.s_sh {
         fuzzy_rules.push("derive/^([zcs])h/$1/");
         fuzzy_rules.push("derive/^([zcs])([^h])/$1h$2/");
+    } else {
+        if config.fuzzy_pinyin.z_zh {
+            fuzzy_rules.push("derive/^zh/z/");
+            fuzzy_rules.push("derive/^z([^h])/zh$1/");
+        }
+        if config.fuzzy_pinyin.c_ch {
+            fuzzy_rules.push("derive/^ch/c/");
+            fuzzy_rules.push("derive/^c([^h])/ch$1/");
+        }
+        if config.fuzzy_pinyin.s_sh {
+            fuzzy_rules.push("derive/^sh/s/");
+            fuzzy_rules.push("derive/^s([^h])/sh$1/");
+        }
     }
     if config.fuzzy_pinyin.l_n {
         fuzzy_rules.push("derive/^l/n/");

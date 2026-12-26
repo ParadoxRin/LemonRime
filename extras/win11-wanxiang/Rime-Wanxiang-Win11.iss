@@ -1,7 +1,7 @@
-﻿; Inno Setup 6 Script - WeaselTune (Rime Wanxiang Win11 Custom v1.0.9)
+﻿; Inno Setup 6 Script - WeaselTune (Rime Wanxiang Win11 Custom v1.0.10)
 #define MyAppName "WeaselTune"
 #define MyAppShortName "WeaselTune"
-#define MyAppVersion "1.0.9"
+#define MyAppVersion "1.0.10"
 #define MyAppPublisher "ParadoxRin"
 #define MyAppExeName "WeaselTune.exe"
 
@@ -43,9 +43,12 @@ Source: "c:\Users\Rin\Documents\Rime-Download\WeaselTune-src\extras\win11-wanxia
 ; 2. 小狼毫 0.18.0 安装程序（安装后自动删除临时文件）
 Source: "c:\Users\Rin\Documents\Rime-Download\Installer-Staging\weasel-0.18.0.0-installer.exe"; DestDir: "{tmp}"; Flags: deleteafterinstall nocompression
 
-; 3. 万象拼音方案、最新词库、Lua 脚本、Win11 浅/深皮肤、现代任务栏图标
+; 3. 万象拼音方案、最新词库、Lua 脚本、现代任务栏图标（覆盖更新）
 ; （Octagram 语法语言模型已改为在 WeaselTune 中按需下载，不再打包进安装程序）
-Source: "c:\Users\Rin\Documents\Rime-Download\Installer-Staging\rime-user\*"; DestDir: "{userappdata}\Rime"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "c:\Users\Rin\Documents\Rime-Download\Installer-Staging\rime-user\*"; DestDir: "{userappdata}\Rime"; Excludes: "*.custom.yaml,custom_phrase.dict.yaml"; Flags: ignoreversion recursesubdirs createallsubdirs
+; 4. 用户自定义补丁与短语：全新安装时写入 Win11 万象默认配置，覆盖升级时完整保留用户个人设置
+Source: "c:\Users\Rin\Documents\Rime-Download\Installer-Staging\rime-user\*.custom.yaml"; DestDir: "{userappdata}\Rime"; Flags: onlyifdoesntexist
+Source: "c:\Users\Rin\Documents\Rime-Download\Installer-Staging\rime-user\custom_phrase.dict.yaml"; DestDir: "{userappdata}\Rime"; Flags: onlyifdoesntexist
 
 [Icons]
 Name: "{group}\{#MyAppShortName}"; Filename: "{app}\{#MyAppExeName}"; IconFilename: "{app}\rime-app.ico"

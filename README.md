@@ -96,7 +96,7 @@ npx tsc --noEmit
 # 启动开发环境（前端热更新 + Rust 后端）
 npm run tauri dev
 
-# 运行 Rust 后端单元测试（28 项）
+# 运行 Rust 后端单元测试（30 项）
 cd src-tauri
 cargo test --lib
 ```
@@ -122,7 +122,7 @@ WeaselTune/
 │       ├── phrases.rs                  # custom_phrase.dict.yaml / .txt 读写
 │       ├── backup.rs                   # 本地时间戳备份、Diff 对比与迁移包
 │       ├── schema_store.rs             # Octagram 语言模型按需流式下载
-│       └── lib.rs                      # Tauri IPC、系统主题同步与 28 项单元测试
+│       └── lib.rs                      # Tauri IPC、系统主题同步与 30 项单元测试
 ├── src/                                # React + TypeScript 前端（Win11 Fluent UI）
 │   ├── App.tsx                         # 资源管理器风格壳层与深浅色同步
 │   ├── index.css                       # WinUI 3 Fluent 样式变量与控件

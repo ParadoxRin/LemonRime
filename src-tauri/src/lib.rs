@@ -2465,4 +2465,125 @@ speller:
         assert_eq!(entries[0], ("万象".to_string(), "wan xiang".to_string(), 120));
         assert_eq!(entries[1], ("晚霞".to_string(), "wan xiang".to_string(), 80));
     }
+
+    #[test]
+    fn test_wanxiang_complete_memory_roundtrip() {
+        let temp_dir = std::env::temp_dir().join("weaseltune_test_wx_memory_rt");
+        let _ = std::fs::remove_dir_all(&temp_dir);
+        std::fs::create_dir_all(&temp_dir).unwrap();
+        let u_str = temp_dir.to_str().unwrap();
+
+        // 构造真实 wanxiang.schema.yaml switches 结构
+        std::fs::write(
+            temp_dir.join("wanxiang.schema.yaml"),
+            r#"
+schema:
+  schema_id: wanxiang
+  name: 万象拼音
+switches:
+  - name: ascii_mode
+    states: [中文, 英文]
+  - name: ascii_punct
+    states: [中标, 英标]
+  - name: full_shape
+    states: [半角, 全角]
+  - name: emoji
+    states: [表情关, 表情开]
+  - name: english_chinese
+    states: [翻译关, 英译中]
+  - options: [user_predict_off, user_predict_reorder, user_predict_post]
+    states: [关闭预测, 上下文调频, 弹出预测]
+  - options: [raw_input, tone_display, full_pinyin]
+    states: [原编码, 有声调, 无声调]
+  - options: [s2s, s2t, s2hk, s2tw]
+    states: [简体, 通繁, 港繁, 臺繁]
+  - name: abbrev
+    states: [简码关, 简码开]
+    reset: 1
+  - options: [comment_off, tone_hint, toneless_hint]
+    states: [注释关, 有声调, 无声调]
+  - name: super_tips
+    states: [提示关, 提示开]
+  - name: charset_filter
+    states: [大字集, 小字集]
+  - name: char_priority
+    states: [词组先, 单字先]
+key_binder:
+  bindings:
+    - { when: composing, accept: KP_Decimal, send: period }
+    - { when: composing, accept: KP_Subtract, send: minus }
+    - { when: has_menu, accept: comma, send: Page_Up }
+    - { when: has_menu, accept: period, send: Page_Down }
+"#,
+        )
+        .unwrap();
+        std::fs::write(temp_dir.join("wanxiang-lts-zh-hans.gram"), b"fake").unwrap();
+
+        let mut cfg = patcher::load_unified_config(u_str);
+        cfg.style.page_size = 9;
+        cfg.style.label_format = Some("%s.".to_string());
+        cfg.key_bindings.good_old_caps_lock = false;
+        cfg.key_bindings.switcher_hotkeys = vec![];
+        cfg.key_bindings.page_up_down_keys = vec![];
+        cfg.key_bindings.disabled_wanxiang_hotkeys = vec![
+            "english_chinese".to_string(),
+            "tone_hint".to_string(),
+            "super_sequence".to_string(),
+        ];
+        cfg.fuzzy_pinyin.c_ch = true;
+        cfg.fuzzy_pinyin.in_ing = true;
+        cfg.fuzzy_pinyin.common_typos = true;
+        cfg.rime_ice_toggles.emoji = true;
+        cfg.rime_ice_toggles.chinese_english = true;
+        cfg.rime_ice_toggles.super_tips = true;
+        cfg.rime_ice_toggles.enable_grammar = true;
+        cfg.rime_ice_toggles.grammar_model = "wanxiang-lts-zh-hans".to_string();
+        cfg.wanxiang_advanced.cmd_shijian_enabled = Some(false);
+        cfg.wanxiang_advanced.cmd_calculator_enabled = Some(false);
+        cfg.wanxiang_advanced.cmd_paired_trigger = Some("".to_string());
+
+        patcher::save_unified_config(u_str, cfg).unwrap();
+
+        let reloaded = patcher::load_unified_config(u_str);
+        assert_eq!(reloaded.style.page_size, 9);
+        assert_eq!(reloaded.style.label_format.as_deref(), Some("%s."));
+        assert!(!reloaded.key_bindings.good_old_caps_lock);
+        assert!(reloaded.key_bindings.switcher_hotkeys.is_empty());
+        assert!(reloaded.key_bindings.page_up_down_keys.is_empty());
+        assert!(reloaded.key_bindings.disabled_wanxiang_hotkeys.contains(&"english_chinese".to_string()));
+        assert!(reloaded.key_bindings.disabled_wanxiang_hotkeys.contains(&"super_sequence".to_string()));
+        assert!(!reloaded.fuzzy_pinyin.z_zh);
+        assert!(reloaded.fuzzy_pinyin.c_ch);
+        assert!(!reloaded.fuzzy_pinyin.s_sh);
+        assert!(reloaded.fuzzy_pinyin.in_ing);
+        assert!(reloaded.fuzzy_pinyin.common_typos);
+        assert!(reloaded.rime_ice_toggles.emoji);
+        assert!(reloaded.rime_ice_toggles.chinese_english);
+        assert!(reloaded.rime_ice_toggles.super_tips);
+        assert!(reloaded.rime_ice_toggles.enable_grammar);
+        assert_eq!(reloaded.wanxiang_advanced.cmd_shijian_enabled, Some(false));
+        assert_eq!(reloaded.wanxiang_advanced.cmd_calculator_enabled, Some(false));
+        assert_eq!(reloaded.wanxiang_advanced.cmd_paired_trigger.as_deref(), Some(""));
+
+        let _ = std::fs::remove_dir_all(&temp_dir);
+    }
+
+    #[test]
+    fn test_parse_baidu_bdict() {
+        // 构造最小合法百度 .bdict 二进制缓冲区 ("bipt" 魔数 + 0x350 起词条)
+        let mut buf = vec![0u8; 0x350];
+        buf[0..4].copy_from_slice(b"bipt");
+
+        // 词条: "万象" (len=2, flag=1, 拼音 w(20)+an(12), x(21)+iang(1))
+        buf.extend_from_slice(&2u16.to_le_bytes());
+        buf.extend_from_slice(&1u16.to_le_bytes());
+        buf.extend_from_slice(&[20u8, 12u8, 21u8, 1u8]);
+        for ch in "万象".encode_utf16() {
+            buf.extend_from_slice(&ch.to_le_bytes());
+        }
+
+        let entries = patcher::parse_baidu_bdict(&buf).expect("应成功解析合成 .bdict");
+        assert_eq!(entries.len(), 1);
+        assert_eq!(entries[0], ("万象".to_string(), "wan xiang".to_string(), 1));
+    }
 }
