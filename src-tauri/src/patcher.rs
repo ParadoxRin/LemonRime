@@ -82,6 +82,8 @@ pub struct ColorSchemeItem {
     pub hilited_back_color: String,
     pub hilited_candidate_text_color: Option<String>,
     pub hilited_candidate_back_color: Option<String>,
+    #[serde(default)]
+    pub hilited_label_color: Option<String>,
     pub hilited_comment_text_color: Option<String>,
     #[serde(default)]
     pub hilited_mark_color: Option<String>,
@@ -162,6 +164,10 @@ pub struct WeaselStyleConfig {
     #[serde(default)]
     pub hilite_padding: Option<u32>,
     #[serde(default)]
+    pub hilite_padding_x: Option<u32>,
+    #[serde(default)]
+    pub hilite_padding_y: Option<u32>,
+    #[serde(default)]
     pub shadow_offset_x: Option<i32>,
     #[serde(default)]
     pub shadow_offset_y: Option<i32>,
@@ -218,6 +224,8 @@ impl Default for WeaselStyleConfig {
             max_height: None,
             hilite_spacing: None,
             hilite_padding: None,
+            hilite_padding_x: None,
+            hilite_padding_y: None,
             shadow_offset_x: None,
             shadow_offset_y: None,
             linespacing: None,
@@ -1889,6 +1897,48 @@ pub fn parse_weasel_color(val: &serde_yaml::Value, color_format: &str) -> Option
     }
 }
 
+/// 保留透明通道的颜色解析（用于 shadow_color 等需要 Alpha 的字段，8 位时输出 #RRGGBBAA）
+pub fn parse_weasel_color_with_alpha(val: &serde_yaml::Value, color_format: &str) -> Option<String> {
+    let int_val: u64 = match val {
+        serde_yaml::Value::Number(n) => n.as_u64()?,
+        serde_yaml::Value::String(s) => {
+            let s_trim = s.trim();
+            if s_trim.starts_with('#') {
+                return Some(s_trim.to_string());
+            }
+            let clean = s_trim.trim_start_matches("0x").trim_start_matches("0X");
+            u64::from_str_radix(clean, 16).ok()?
+        }
+        _ => return None,
+    };
+
+    if int_val <= 0xFFFFFF {
+        return parse_weasel_color(val, color_format);
+    }
+
+    let fmt = color_format.trim().to_ascii_lowercase();
+    if fmt == "rgba" {
+        let r = ((int_val >> 24) & 0xFF) as u8;
+        let g = ((int_val >> 16) & 0xFF) as u8;
+        let b = ((int_val >> 8) & 0xFF) as u8;
+        let a = (int_val & 0xFF) as u8;
+        Some(format!("#{:02X}{:02X}{:02X}{:02X}", r, g, b, a))
+    } else if fmt == "argb" {
+        let a = ((int_val >> 24) & 0xFF) as u8;
+        let r = ((int_val >> 16) & 0xFF) as u8;
+        let g = ((int_val >> 8) & 0xFF) as u8;
+        let b = (int_val & 0xFF) as u8;
+        Some(format!("#{:02X}{:02X}{:02X}{:02X}", r, g, b, a))
+    } else {
+        // ABGR: 0xAABBGGRR -> #RRGGBBAA
+        let a = ((int_val >> 24) & 0xFF) as u8;
+        let b = ((int_val >> 16) & 0xFF) as u8;
+        let g = ((int_val >> 8) & 0xFF) as u8;
+        let r = (int_val & 0xFF) as u8;
+        Some(format!("#{:02X}{:02X}{:02X}{:02X}", r, g, b, a))
+    }
+}
+
 fn hex_color_normalize(val: &serde_yaml::Value) -> String {
     parse_weasel_color(val, "abgr").unwrap_or_else(|| {
         match val {
@@ -1912,15 +1962,34 @@ pub fn to_weasel_hex_formatted(color_str: &str, color_format: Option<&str>) -> S
     }
     let fmt = color_format.unwrap_or("abgr").trim().to_ascii_lowercase();
     if fmt == "rgba" {
-        format!("0x{:0>6}", clean.to_lowercase())
+        if clean.len() == 8 {
+            format!("0x{}", clean.to_lowercase())
+        } else {
+            format!("0x{:0>6}", clean.to_lowercase())
+        }
     } else if fmt == "argb" {
-        if clean.len() <= 6 {
+        if clean.len() == 8 {
+            // 输入为 CSS #RRGGBBAA，转为 0xAARRGGBB
+            let rrggbb = &clean[0..6];
+            let aa = &clean[6..8];
+            format!("0x{}{}", aa.to_lowercase(), rrggbb.to_lowercase())
+        } else if clean.len() <= 6 {
             format!("0xff{:0>6}", clean.to_lowercase())
         } else {
             format!("0x{:0>8}", clean.to_lowercase())
         }
     } else {
-        // Weasel 默认标准颜色格式 ABGR/BGR: 0xBBGGRR
+        // Weasel 默认标准颜色格式 ABGR/BGR: 0xBBGGRR 或 0xAABBGGRR
+        if clean.len() == 8 {
+            if let Ok(val) = u32::from_str_radix(clean, 16) {
+                let r = (val >> 24) & 0xFF;
+                let g = (val >> 16) & 0xFF;
+                let b = (val >> 8) & 0xFF;
+                let a = val & 0xFF;
+                let abgr = (a << 24) | (b << 16) | (g << 8) | r;
+                return format!("0x{:08x}", abgr);
+            }
+        }
         if let Ok(val) = u32::from_str_radix(clean, 16) {
             let r = (val >> 16) & 0xFF;
             let g = (val >> 8) & 0xFF;
@@ -2111,10 +2180,13 @@ pub fn parse_color_scheme_yaml(yaml_str: &str) -> Result<ColorSchemeItem, String
         .or_else(|| Some(hilited_back_color.clone()));
     let hilited_candidate_text_color = extract_opt_color("hilited_candidate_text_color")
         .or_else(|| Some(hilited_text_color.clone()));
+    let hilited_label_color = extract_opt_color("hilited_label_color");
     let hilited_comment_text_color = extract_opt_color("hilited_comment_text_color");
 
     let hilited_mark_color = extract_opt_color("hilited_mark_color");
-    let shadow_color = extract_opt_color("shadow_color");
+    let shadow_color = target_map
+        .get(&serde_yaml::Value::String("shadow_color".to_string()))
+        .and_then(|val| parse_weasel_color_with_alpha(val, fmt_str));
 
     let border_color = extract_color("border_color", "#E2E8F0");
     let comment_text_color = extract_color("comment_text_color", "#888888");
@@ -2132,6 +2204,7 @@ pub fn parse_color_scheme_yaml(yaml_str: &str) -> Result<ColorSchemeItem, String
         hilited_back_color,
         hilited_candidate_text_color,
         hilited_candidate_back_color,
+        hilited_label_color,
         hilited_comment_text_color,
         hilited_mark_color,
         shadow_color,
@@ -2157,6 +2230,7 @@ pub fn is_scheme_modified(curr: &ColorSchemeItem, defaults: &[ColorSchemeItem]) 
             && eq(&curr.hilited_back_color, &def.hilited_back_color)
             && opt_eq(&curr.hilited_candidate_back_color, &def.hilited_candidate_back_color)
             && opt_eq(&curr.hilited_candidate_text_color, &def.hilited_candidate_text_color)
+            && opt_eq(&curr.hilited_label_color, &def.hilited_label_color)
             && opt_eq(&curr.hilited_comment_text_color, &def.hilited_comment_text_color)
             && opt_eq(&curr.hilited_mark_color, &def.hilited_mark_color)
             && opt_eq(&curr.shadow_color, &def.shadow_color)
@@ -2182,6 +2256,7 @@ pub fn get_builtin_schemes() -> Vec<ColorSchemeItem> {
             hilited_back_color: "#F0F0F0".to_string(),
             hilited_candidate_text_color: Some("#191919".to_string()),
             hilited_candidate_back_color: Some("#F0F0F0".to_string()),
+            hilited_label_color: None,
             hilited_comment_text_color: None,
             hilited_mark_color: Some("#0067C0".to_string()),
             shadow_color: Some("#00000020".to_string()),
@@ -2201,6 +2276,7 @@ pub fn get_builtin_schemes() -> Vec<ColorSchemeItem> {
             hilited_back_color: "#383838".to_string(),
             hilited_candidate_text_color: Some("#F9F9F9".to_string()),
             hilited_candidate_back_color: Some("#383838".to_string()),
+            hilited_label_color: None,
             hilited_comment_text_color: None,
             hilited_mark_color: Some("#4CC2FF".to_string()),
             shadow_color: Some("#00000020".to_string()),
@@ -2220,6 +2296,7 @@ pub fn get_builtin_schemes() -> Vec<ColorSchemeItem> {
             hilited_back_color: "#88C0D0".to_string(),
             hilited_candidate_text_color: Some("#2E3440".to_string()),
             hilited_candidate_back_color: Some("#8FBCBB".to_string()),
+            hilited_label_color: None,
             hilited_comment_text_color: Some("#BF616A".to_string()),
             hilited_mark_color: None,
             shadow_color: None,
@@ -2239,6 +2316,7 @@ pub fn get_builtin_schemes() -> Vec<ColorSchemeItem> {
             hilited_back_color: "#FBFBFF".to_string(),
             hilited_candidate_text_color: Some("#3A006F".to_string()),
             hilited_candidate_back_color: Some("#ACD6FF".to_string()),
+            hilited_label_color: None,
             hilited_comment_text_color: Some("#009100".to_string()),
             hilited_mark_color: None,
             shadow_color: None,
@@ -2258,6 +2336,7 @@ pub fn get_builtin_schemes() -> Vec<ColorSchemeItem> {
             hilited_back_color: "#3498DB".to_string(),
             hilited_candidate_text_color: Some("#FFFFFF".to_string()),
             hilited_candidate_back_color: Some("#3498DB".to_string()),
+            hilited_label_color: None,
             hilited_comment_text_color: None,
             hilited_mark_color: None,
             shadow_color: None,
@@ -2277,6 +2356,7 @@ pub fn get_builtin_schemes() -> Vec<ColorSchemeItem> {
             hilited_back_color: "#07C160".to_string(),
             hilited_candidate_text_color: Some("#FFFFFF".to_string()),
             hilited_candidate_back_color: Some("#07C160".to_string()),
+            hilited_label_color: None,
             hilited_comment_text_color: None,
             hilited_mark_color: None,
             shadow_color: None,
@@ -2296,6 +2376,7 @@ pub fn get_builtin_schemes() -> Vec<ColorSchemeItem> {
             hilited_back_color: "#61AFEF".to_string(),
             hilited_candidate_text_color: Some("#FFFFFF".to_string()),
             hilited_candidate_back_color: Some("#61AFEF".to_string()),
+            hilited_label_color: None,
             hilited_comment_text_color: None,
             hilited_mark_color: None,
             shadow_color: None,
@@ -2315,6 +2396,7 @@ pub fn get_builtin_schemes() -> Vec<ColorSchemeItem> {
             hilited_back_color: "#268BD2".to_string(),
             hilited_candidate_text_color: Some("#FDF6E3".to_string()),
             hilited_candidate_back_color: Some("#268BD2".to_string()),
+            hilited_label_color: None,
             hilited_comment_text_color: None,
             hilited_mark_color: None,
             shadow_color: None,
@@ -2376,8 +2458,9 @@ pub fn load_preset_color_schemes(user_dir: &str) -> Vec<ColorSchemeItem> {
                                         None
                                     }
                                 });
+                            let hilited_label = v.get("hilited_label_color").and_then(|c| parse_weasel_color(c, fmt));
                             let hilited_mark = v.get("hilited_mark_color").and_then(|c| parse_weasel_color(c, fmt));
-                            let shadow = v.get("shadow_color").and_then(|c| parse_weasel_color(c, fmt));
+                            let shadow = v.get("shadow_color").and_then(|c| parse_weasel_color_with_alpha(c, fmt));
                             let border = parse_weasel_color(v.get("border_color").unwrap_or(&serde_yaml::Value::Null), fmt)
                                 .unwrap_or_else(|| back.clone());
                             let comment = parse_weasel_color(v.get("comment_text_color").unwrap_or(&serde_yaml::Value::Null), fmt)
@@ -2402,6 +2485,7 @@ pub fn load_preset_color_schemes(user_dir: &str) -> Vec<ColorSchemeItem> {
                                 hilited_back_color: hilited_back,
                                 hilited_candidate_text_color: hilited_candidate_text,
                                 hilited_candidate_back_color: hilited_candidate_back,
+                                hilited_label_color: hilited_label,
                                 hilited_comment_text_color: hilited_comment,
                                 hilited_mark_color: hilited_mark,
                                 shadow_color: shadow,
@@ -5153,6 +5237,12 @@ pub fn load_unified_config(user_dir: &str) -> UnifiedFullConfig {
                                 "style/layout/hilite_padding" | "style/hilite_padding" => {
                                     if let Some(u) = v.as_u64() { style.hilite_padding = Some(u as u32); }
                                 }
+                                "style/layout/hilite_padding_x" | "style/hilite_padding_x" => {
+                                    if let Some(u) = v.as_u64() { style.hilite_padding_x = Some(u as u32); }
+                                }
+                                "style/layout/hilite_padding_y" | "style/hilite_padding_y" => {
+                                    if let Some(u) = v.as_u64() { style.hilite_padding_y = Some(u as u32); }
+                                }
                                 "style/layout/shadow_offset_x" | "style/shadow_offset_x" => {
                                     if let Some(i) = v.as_i64() { style.shadow_offset_x = Some(i as i32); }
                                 }
@@ -5241,6 +5331,7 @@ pub fn load_unified_config(user_dir: &str) -> UnifiedFullConfig {
                                 hilited_back_color: "#3498DB".to_string(),
                                 hilited_candidate_text_color: Some("#FFFFFF".to_string()),
                                 hilited_candidate_back_color: Some("#3498DB".to_string()),
+                                hilited_label_color: None,
                                 hilited_comment_text_color: None,
                                 hilited_mark_color: None,
                                 shadow_color: None,
@@ -5303,9 +5394,13 @@ pub fn load_unified_config(user_dir: &str) -> UnifiedFullConfig {
                                         "hilited_back_color" => scheme.hilited_back_color = color_val,
                                         "hilited_candidate_text_color" => scheme.hilited_candidate_text_color = Some(color_val),
                                         "hilited_candidate_back_color" => scheme.hilited_candidate_back_color = Some(color_val),
+                                        "hilited_label_color" => scheme.hilited_label_color = Some(color_val),
                                         "hilited_comment_text_color" => scheme.hilited_comment_text_color = Some(color_val),
                                         "hilited_mark_color" => scheme.hilited_mark_color = Some(color_val),
-                                        "shadow_color" => scheme.shadow_color = Some(color_val),
+                                        "shadow_color" => {
+                                            let sc = parse_weasel_color_with_alpha(v, fmt).unwrap_or(color_val);
+                                            scheme.shadow_color = Some(sc);
+                                        },
                                         "border_color" => scheme.border_color = color_val,
                                         "comment_text_color" => scheme.comment_text_color = color_val,
                                         _ => {}
@@ -5332,9 +5427,13 @@ pub fn load_unified_config(user_dir: &str) -> UnifiedFullConfig {
                                 if let Some(v) = sv.get("hilited_back_color") { scheme.hilited_back_color = parse(v); }
                                 if let Some(v) = sv.get("hilited_candidate_text_color") { scheme.hilited_candidate_text_color = Some(parse(v)); }
                                 if let Some(v) = sv.get("hilited_candidate_back_color") { scheme.hilited_candidate_back_color = Some(parse(v)); }
+                                if let Some(v) = sv.get("hilited_label_color") { scheme.hilited_label_color = Some(parse(v)); }
                                 if let Some(v) = sv.get("hilited_comment_text_color") { scheme.hilited_comment_text_color = Some(parse(v)); }
                                 if let Some(v) = sv.get("hilited_mark_color") { scheme.hilited_mark_color = Some(parse(v)); }
-                                if let Some(v) = sv.get("shadow_color") { scheme.shadow_color = Some(parse(v)); }
+                                if let Some(v) = sv.get("shadow_color") {
+                                    let sc = parse_weasel_color_with_alpha(v, fmt).unwrap_or_else(|| parse(v));
+                                    scheme.shadow_color = Some(sc);
+                                }
                                 if let Some(v) = sv.get("border_color") { scheme.border_color = parse(v); }
                                 if let Some(v) = sv.get("comment_text_color") { scheme.comment_text_color = parse(v); }
                             }
@@ -5982,6 +6081,10 @@ pub fn save_weasel_config(user_dir: &str, config: &UnifiedFullConfig) -> Result<
                         "style/hilite_spacing",
                         "style/layout/hilite_padding",
                         "style/hilite_padding",
+                        "style/layout/hilite_padding_x",
+                        "style/hilite_padding_x",
+                        "style/layout/hilite_padding_y",
+                        "style/hilite_padding_y",
                         "style/layout/shadow_offset_x",
                         "style/shadow_offset_x",
                         "style/layout/shadow_offset_y",
@@ -6012,6 +6115,7 @@ pub fn save_weasel_config(user_dir: &str, config: &UnifiedFullConfig) -> Result<
                         "hilited_back_color",
                         "hilited_candidate_text_color",
                         "hilited_candidate_back_color",
+                        "hilited_label_color",
                         "hilited_comment_text_color",
                         "hilited_mark_color",
                         "shadow_color",
@@ -6064,12 +6168,11 @@ pub fn save_weasel_config(user_dir: &str, config: &UnifiedFullConfig) -> Result<
     weasel_yaml.push_str(&format!("  \"style/horizontal\": {}\n", config.style.horizontal));
     weasel_yaml.push_str(&format!("  \"style/page_size\": {}\n", config.style.page_size));
     weasel_yaml.push_str(&format!("  \"style/color_scheme\": \"{}\"\n", yaml_escape_str(&config.style.color_scheme)));
-    let effective_dark = config
-        .style
-        .color_scheme_dark
-        .as_deref()
-        .filter(|s| !s.trim().is_empty())
-        .or(disk_color_scheme_dark.as_deref());
+    let effective_dark = match config.style.color_scheme_dark.as_deref() {
+        Some(s) if s.trim().is_empty() => None,
+        Some(s) => Some(s),
+        None => disk_color_scheme_dark.as_deref(),
+    };
     if let Some(dark) = effective_dark {
         weasel_yaml.push_str(&format!("  \"style/color_scheme_dark\": \"{}\"\n", yaml_escape_str(dark)));
     }
@@ -6184,6 +6287,12 @@ pub fn save_weasel_config(user_dir: &str, config: &UnifiedFullConfig) -> Result<
     if let Some(v) = config.style.hilite_padding {
         weasel_yaml.push_str(&format!("  \"style/layout/hilite_padding\": {}\n", v));
     }
+    if let Some(v) = config.style.hilite_padding_x {
+        weasel_yaml.push_str(&format!("  \"style/layout/hilite_padding_x\": {}\n", v));
+    }
+    if let Some(v) = config.style.hilite_padding_y {
+        weasel_yaml.push_str(&format!("  \"style/layout/hilite_padding_y\": {}\n", v));
+    }
     if let Some(v) = config.style.shadow_offset_x {
         weasel_yaml.push_str(&format!("  \"style/layout/shadow_offset_x\": {}\n", v));
     }
@@ -6259,6 +6368,10 @@ pub fn save_weasel_config(user_dir: &str, config: &UnifiedFullConfig) -> Result<
 
             if let Some(ref h_cand_text) = curr.hilited_candidate_text_color {
                 weasel_yaml.push_str(&format!("  \"preset_color_schemes/{}/hilited_candidate_text_color\": {}\n", sid, to_weasel_hex_formatted(h_cand_text, fmt)));
+            }
+
+            if let Some(ref h_label) = curr.hilited_label_color {
+                weasel_yaml.push_str(&format!("  \"preset_color_schemes/{}/hilited_label_color\": {}\n", sid, to_weasel_hex_formatted(h_label, fmt)));
             }
 
             if let Some(ref h_comment) = curr.hilited_comment_text_color {

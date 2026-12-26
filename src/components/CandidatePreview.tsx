@@ -109,8 +109,10 @@ export const CandidatePreview: React.FC<CandidatePreviewProps> = ({
       ? styleConfig.hilited_corner_radius
       : Math.max(0, cornerRadius - 2);
 
-  // 真实对齐小狼毫 hilite_padding 与 hilite_spacing（不再硬编码 7px 12px）
+  // 真实对齐小狼毫 hilite_padding(_x/_y) 与 hilite_spacing
   const hilitePad = styleConfig.hilite_padding ?? 6;
+  const hilitePadX = styleConfig.hilite_padding_x ?? hilitePad;
+  const hilitePadY = styleConfig.hilite_padding_y ?? hilitePad;
   const hiliteSpacing = styleConfig.hilite_spacing ?? 6;
   const shadowRadius = styleConfig.shadow_radius ?? 0;
   const shadowOffX = styleConfig.shadow_offset_x ?? 0;
@@ -414,7 +416,7 @@ export const CandidatePreview: React.FC<CandidatePreviewProps> = ({
                   ? (currentScheme.hilited_candidate_text_color || currentScheme.hilited_text_color || currentScheme.text_color)
                   : currentScheme.candidate_text_color;
                 const candLabel = isHilited || applyFullHover
-                  ? (currentScheme.hilited_candidate_text_color || currentScheme.hilited_text_color || currentScheme.label_color)
+                  ? (currentScheme.hilited_label_color || currentScheme.hilited_candidate_text_color || currentScheme.hilited_text_color || currentScheme.label_color)
                   : currentScheme.label_color;
                 const candComment = isHilited || applyFullHover
                   ? (currentScheme.hilited_comment_text_color || currentScheme.candidate_text_color)
@@ -430,7 +432,7 @@ export const CandidatePreview: React.FC<CandidatePreviewProps> = ({
                       display: 'flex',
                       alignItems: itemAlign,
                       gap: `${hiliteSpacing}px`,
-                      padding: `${Math.max(2, hilitePad)}px ${Math.max(4, hilitePad + 2)}px`,
+                      padding: `${Math.max(2, hilitePadY)}px ${Math.max(4, hilitePadX)}px`,
                       borderRadius: `${effectiveHilitedRadius}px`,
                       backgroundColor: candBack,
                       color: candText,
@@ -441,15 +443,16 @@ export const CandidatePreview: React.FC<CandidatePreviewProps> = ({
                       transition: 'background-color 0.1s ease',
                     }}
                   >
-                    {/* 高亮候选词标记（按 mark_text 实际配置渲染） */}
+                    {/* 高亮候选词标记（按 mark_text 实际配置区分渲染） */}
                     {isHilited && markText !== '' && (
-                      markText === '|' || markText === '▎' ? (
+                      markText === '|' || markText === '❙' || markText === '▎' ? (
                         <span
                           style={{
                             display: 'inline-block',
-                            width: markText === '▎' ? '4px' : '3px',
+                            width: markText === '▎' ? '5px' : markText === '❙' ? '3px' : '1.5px',
                             height: `${Math.max(12, effectiveFontPoint)}px`,
-                            borderRadius: '2px',
+                            borderRadius: markText === '▎' ? '1px' : '2px',
+                            marginRight: markText === '▎' ? '4px' : undefined,
                             backgroundColor: currentScheme.hilited_mark_color || candLabel,
                             flexShrink: 0,
                           }}

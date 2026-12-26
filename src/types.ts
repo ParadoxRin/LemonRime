@@ -42,6 +42,7 @@ export interface ColorSchemeItem {
   hilited_back_color: string;
   hilited_candidate_text_color?: string;
   hilited_candidate_back_color?: string;
+  hilited_label_color?: string;
   hilited_comment_text_color?: string;
   hilited_mark_color?: string;
   shadow_color?: string;
@@ -94,6 +95,8 @@ export interface WeaselStyleConfig {
   max_height?: number;
   hilite_spacing?: number;
   hilite_padding?: number;
+  hilite_padding_x?: number;
+  hilite_padding_y?: number;
   shadow_offset_x?: number;
   shadow_offset_y?: number;
   linespacing?: number;

@@ -1,7 +1,7 @@
-﻿; Inno Setup 6 Script - WeaselTune (Rime Wanxiang Win11 Custom v1.0.2)
+﻿; Inno Setup 6 Script - WeaselTune (Rime Wanxiang Win11 Custom v1.0.3)
 #define MyAppName "WeaselTune"
 #define MyAppShortName "WeaselTune"
-#define MyAppVersion "1.0.2"
+#define MyAppVersion "1.0.3"
 #define MyAppPublisher "ParadoxRin"
 #define MyAppExeName "WeaselTune.exe"
 

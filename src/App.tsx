@@ -49,6 +49,8 @@ export function App() {
 
   const [saving, setSaving] = useState(false);
   const [deploying, setDeploying] = useState(false);
+  const [hasNonWeaselEdits, setHasNonWeaselEdits] = useState(false);
+  const [phrasesDirty, setPhrasesDirty] = useState(false);
   const [toastMessage, setToastMessage] = useState<{ text: string; type: 'success' | 'error' } | null>(null);
   const [lastDeployResult, setLastDeployResult] = useState<DeployResult | null>(null);
 
@@ -500,12 +502,12 @@ export function App() {
     }
 
     try {
-      // 在「外观与皮肤」/「专属应用规则」页保存时，仅写入 weasel.custom.yaml，
-      // 不重写 default.custom.yaml / wanxiang.custom.yaml 等方案补丁，避免覆盖用户在 Ctrl+~ 中切换的开关状态
-      const onlyWeasel = activeTab === 'appearance' || activeTab === 'app_rules';
+      // 仅当停留在「外观与渲染」且未修改过其他页面（按键/词库/短语）时才只写 weasel.custom.yaml，
+      // 避免跨页编辑后漏存其他页面的修改
+      const onlyWeasel = (activeTab === 'appearance' || activeTab === 'app_rules') && !hasNonWeaselEdits;
 
-      // 联动保存自定义短语：若在短语页面修改未单独保存，在此一同写入当前激活的短语文件
-      if (!onlyWeasel && phrases && phrases.length > 0) {
+      // 联动保存自定义短语：只要短语有改动（包括删除最后一条变为空数组），一同持久化
+      if (!onlyWeasel && phrasesDirty) {
         try {
           const fileToSave = activePhraseFile || env.recommended_phrase_file || 'custom_phrase.txt';
           await invoke('save_phrases', {
@@ -514,6 +516,7 @@ export function App() {
             fileName: fileToSave,
             schemaId: env.active_schema_id,
           });
+          setPhrasesDirty(false);
         } catch (phraseErr) {
           console.warn('Auto-saving phrases during deployment failed:', phraseErr);
         }
@@ -525,6 +528,9 @@ export function App() {
         autoDeploy,
         onlyWeasel,
       });
+      if (!onlyWeasel && res.success) {
+        setHasNonWeaselEdits(false);
+      }
       setLastDeployResult(res);
       showToast(res.message, res.success ? 'success' : 'error');
 
@@ -1072,9 +1078,9 @@ export function App() {
                   wanxiangAdvanced={config.wanxiang_advanced}
                   userDir={env?.rime_user_dir}
                   availableGrammarModels={env?.available_grammar_models}
-                  onFuzzyChange={(newFuzzy) => setConfig({ ...config, fuzzy_pinyin: newFuzzy })}
-                  onTogglesChange={(newToggles) => setConfig({ ...config, rime_ice_toggles: newToggles })}
-                  onWanxiangAdvancedChange={(newWxAdv) => setConfig({ ...config, wanxiang_advanced: newWxAdv })}
+                  onFuzzyChange={(newFuzzy) => { setHasNonWeaselEdits(true); setConfig({ ...config, fuzzy_pinyin: newFuzzy }); }}
+                  onTogglesChange={(newToggles) => { setHasNonWeaselEdits(true); setConfig({ ...config, rime_ice_toggles: newToggles }); }}
+                  onWanxiangAdvancedChange={(newWxAdv) => { setHasNonWeaselEdits(true); setConfig({ ...config, wanxiang_advanced: newWxAdv }); }}
                 />
               )}
 
@@ -1083,9 +1089,9 @@ export function App() {
                   keyBindings={config.key_bindings}
                   schemas={config.schemas}
                   customPunctRules={config.custom_punct_rules || []}
-                  onKeyBindingsChange={(newKb) => setConfig({ ...config, key_bindings: newKb })}
-                  onSchemasChange={(newSchemas) => setConfig({ ...config, schemas: newSchemas })}
-                  onCustomPunctRulesChange={(newRules) => setConfig({ ...config, custom_punct_rules: newRules })}
+                  onKeyBindingsChange={(newKb) => { setHasNonWeaselEdits(true); setConfig({ ...config, key_bindings: newKb }); }}
+                  onSchemasChange={(newSchemas) => { setHasNonWeaselEdits(true); setConfig({ ...config, schemas: newSchemas }); }}
+                  onCustomPunctRulesChange={(newRules) => { setHasNonWeaselEdits(true); setConfig({ ...config, custom_punct_rules: newRules }); }}
                 />
               )}
 
@@ -1093,7 +1099,7 @@ export function App() {
                 <PhrasesView
                   phrases={phrases}
                   currentFileName={activePhraseFile}
-                  onPhrasesChange={(newPhrases) => setPhrases(newPhrases)}
+                  onPhrasesChange={(newPhrases) => { setHasNonWeaselEdits(true); setPhrasesDirty(true); setPhrases(newPhrases); }}
                   onSavePhrases={handleSavePhrases}
                   onSaveAndDeploy={() => handleSaveAndDeploy(true)}
                   saving={saving}

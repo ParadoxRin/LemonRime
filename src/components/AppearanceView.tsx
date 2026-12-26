@@ -152,8 +152,17 @@ export const AppearanceView: React.FC<AppearanceViewProps> = ({
     if (key === 'hilited_candidate_text_color') {
       return currentScheme.hilited_candidate_text_color || currentScheme.hilited_text_color || '#ffffff';
     }
+    if (key === 'hilited_label_color') {
+      return currentScheme.hilited_label_color || currentScheme.hilited_candidate_text_color || currentScheme.label_color || '#ffffff';
+    }
     if (key === 'hilited_comment_text_color') {
       return currentScheme.hilited_comment_text_color || currentScheme.candidate_text_color || '#009100';
+    }
+    if (key === 'hilited_mark_color') {
+      return currentScheme.hilited_mark_color || '#0067C0';
+    }
+    if (key === 'shadow_color') {
+      return currentScheme.shadow_color || '#00000022';
     }
     return (currentScheme[key] as string) || '#000000';
   };
@@ -200,14 +209,28 @@ export const AppearanceView: React.FC<AppearanceViewProps> = ({
     }
   };
 
+  const applyPrimaryFont = (fontName: string) => {
+    const parts = (styleConfig.font_face || '')
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean);
+    const fallbacks = parts.length > 1
+      ? parts.slice(1).filter((f) => f.toLowerCase() !== fontName.toLowerCase())
+      : ['Segoe UI Variable Text', 'Segoe UI Symbol'].filter((f) => f.toLowerCase() !== fontName.toLowerCase());
+    updateStyle({ font_face: [fontName, ...fallbacks].join(', ') });
+  };
+
   // 待调色的关键属性列表
   const colorItems: { key: keyof ColorSchemeItem; label: string; desc: string }[] = [
     { key: 'back_color', label: '候选框背景色', desc: '候选窗口整体底色' },
     { key: 'hilited_candidate_back_color', label: '高亮候选背景', desc: '首选词/当前选中项底色' },
     { key: 'hilited_candidate_text_color', label: '高亮候选文字', desc: '首选词前景色' },
+    { key: 'hilited_label_color', label: '高亮序号标签', desc: '高亮首选词的序号颜色' },
+    { key: 'hilited_mark_color', label: '首选项指示条色', desc: '左侧竖条 / 强调色标颜色' },
     { key: 'candidate_text_color', label: '普通候选文字', desc: '其余备选字文字颜色' },
     { key: 'label_color', label: '普通序号标签', desc: '非高亮候选项的 1 2 3 序号颜色' },
     { key: 'border_color', label: '边框颜色', desc: '候选窗口外框线颜色（边框宽度 > 0 时生效）' },
+    { key: 'shadow_color', label: '投影阴影颜色', desc: '支持 8 位含透明通道色值（如 #00000022）' },
     { key: 'comment_text_color', label: '普通拼音/释义', desc: '普通候选词的拼音或释义提示颜色' },
     { key: 'hilited_comment_text_color', label: '高亮拼音/释义', desc: '高亮选区内的拼音或释义提示颜色' },
   ];
@@ -690,7 +713,7 @@ hilited_candidate_label_color: 0xFFD9F99D`;
                 onChange={(e) => {
                   const val = e.target.value;
                   updateStyle({
-                    color_scheme_dark: val === '__follow__' ? styleConfig.color_scheme : val,
+                    color_scheme_dark: val === '__follow__' ? '' : val,
                   });
                 }}
                 style={{
@@ -920,7 +943,15 @@ hilited_candidate_label_color: 0xFFD9F99D`;
                       <input
                         type="color"
                         value={toValidHex(hexVal)}
-                        onChange={(e) => updateColor(item.key, e.target.value)}
+                        onChange={(e) => {
+                          let nextVal = e.target.value;
+                          if (item.key === 'shadow_color') {
+                            const existingClean = hexVal.replace(/[^0-9a-fA-F]/g, '');
+                            const alphaHex = existingClean.length === 8 ? existingClean.slice(6, 8) : '22';
+                            nextVal = `${nextVal}${alphaHex}`;
+                          }
+                          updateColor(item.key, nextVal);
+                        }}
                         style={{
                           width: '32px',
                           height: '32px',
@@ -1106,7 +1137,7 @@ hilited_candidate_label_color: 0xFFD9F99D`;
                         key={fontName}
                         type="button"
                         onClick={() => {
-                          updateStyle({ font_face: fontName });
+                          applyPrimaryFont(fontName);
                         }}
                         style={{
                           padding: '7px 10px',
@@ -1163,7 +1194,7 @@ hilited_candidate_label_color: 0xFFD9F99D`;
                       key={f}
                       type="button"
                       title={isInstalled ? `切换到 ${f}` : `本机尚未安装 ${f}，选中后小狼毫会回退到系统默认字体`}
-                      onClick={() => updateStyle({ font_face: f })}
+                      onClick={() => applyPrimaryFont(f)}
                       style={{
                         fontSize: '11px',
                         fontWeight: isCurrent ? 700 : 500,
@@ -1693,13 +1724,18 @@ hilited_candidate_label_color: 0xFFD9F99D`;
             <div>
               <div style={{ fontSize: '13px', fontWeight: 700, color: 'var(--text-main)', marginBottom: '6px' }}>首选项指示条 (mark_text)</div>
               <select
-                value={styleConfig.mark_text ?? '|'}
+                value={styleConfig.mark_text ?? '❙'}
                 onChange={(e) => updateStyle({ mark_text: e.target.value })}
                 style={{ width: '100%', padding: '6px 10px', borderRadius: '8px', border: '1px solid var(--border)', backgroundColor: 'var(--bg-elevated)', color: 'var(--text-main)', fontSize: '12px', fontWeight: 600 }}
               >
-                <option value="|">Win11 竖条（|）</option>
-                <option value="▎">粗竖条（▎）</option>
+                <option value="❙">Win11 中粗竖条（❙）</option>
+                <option value="|">细竖条（|）</option>
+                <option value="▎">宽竖条（▎）</option>
                 <option value="">隐藏指示条</option>
+                {styleConfig.mark_text !== undefined &&
+                  !['❙', '|', '▎', ''].includes(styleConfig.mark_text) && (
+                    <option value={styleConfig.mark_text}>自定义（{styleConfig.mark_text}）</option>
+                  )}
               </select>
             </div>
           </div>
@@ -1807,7 +1843,14 @@ hilited_candidate_label_color: 0xFFD9F99D`;
                 </div>
                 <div>
                   <div style={{ fontSize: '11px', color: 'var(--text-dim)', marginBottom: '4px' }}>高亮内边距 (hilite_padding)</div>
-                  <input type="number" min={0} max={30} placeholder="默认" value={styleConfig.hilite_padding ?? ''} onChange={(e) => updateStyle({ hilite_padding: e.target.value ? parseInt(e.target.value, 10) : undefined })} style={{ width: '100%', padding: '6px 8px', borderRadius: '6px', border: '1px solid var(--border)', backgroundColor: 'var(--bg-elevated)', color: 'var(--text-main)', fontSize: '12px' }} />
+                  <input type="number" min={0} max={30} placeholder="默认" value={styleConfig.hilite_padding ?? ''} onChange={(e) => updateStyle({ hilite_padding: e.target.value !== '' ? parseInt(e.target.value, 10) : undefined, hilite_padding_x: undefined, hilite_padding_y: undefined })} style={{ width: '100%', padding: '6px 8px', borderRadius: '6px', border: '1px solid var(--border)', backgroundColor: 'var(--bg-elevated)', color: 'var(--text-main)', fontSize: '12px' }} />
+                </div>
+                <div>
+                  <div style={{ fontSize: '11px', color: 'var(--text-dim)', marginBottom: '4px' }}>高亮水平/垂直内边距 (padding_x / y)</div>
+                  <div style={{ display: 'flex', gap: '4px' }}>
+                    <input type="number" min={0} max={30} placeholder="x" value={styleConfig.hilite_padding_x ?? ''} onChange={(e) => updateStyle({ hilite_padding_x: e.target.value !== '' ? parseInt(e.target.value, 10) : undefined })} style={{ width: '50%', padding: '6px', borderRadius: '6px', border: '1px solid var(--border)', backgroundColor: 'var(--bg-elevated)', color: 'var(--text-main)', fontSize: '12px' }} />
+                    <input type="number" min={0} max={30} placeholder="y" value={styleConfig.hilite_padding_y ?? ''} onChange={(e) => updateStyle({ hilite_padding_y: e.target.value !== '' ? parseInt(e.target.value, 10) : undefined })} style={{ width: '50%', padding: '6px', borderRadius: '6px', border: '1px solid var(--border)', backgroundColor: 'var(--bg-elevated)', color: 'var(--text-main)', fontSize: '12px' }} />
+                  </div>
                 </div>
                 <div>
                   <div style={{ fontSize: '11px', color: 'var(--text-dim)', marginBottom: '4px' }}>序号与词间距 (hilite_spacing)</div>
