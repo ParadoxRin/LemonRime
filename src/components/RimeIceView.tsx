@@ -3,7 +3,9 @@ import { CandidateSortingCard } from './CandidateSortingCard';
 import { SchemaListCard } from './SchemaListCard';
 import { CustomLuaCard } from './CustomLuaCard';
 import { ShiEmojiCard } from './ShiEmojiCard';
-import { FuzzyPinyinConfig, RimeIceToggles, DictFileInfo, CustomDictItem, CustomLuaScriptItem, ShiEmojiConfig, SchemaItem, SchemeFeatureItem, SchemaDictMountsInfo, GrammarModelItem } from '../types';
+import { WanxiangAdvancedCard } from './WanxiangAdvancedCard';
+import { WanxiangQuickCmdsCard } from './WanxiangQuickCmdsCard';
+import { FuzzyPinyinConfig, RimeIceToggles, DictFileInfo, CustomDictItem, CustomLuaScriptItem, ShiEmojiConfig, WanxiangAdvancedConfig, SchemaItem, SchemeFeatureItem, SchemaDictMountsInfo, GrammarModelItem } from '../types';
 import {
   Smile,
   Sparkles,
@@ -43,6 +45,7 @@ interface RimeIceViewProps {
   customLuaScripts?: CustomLuaScriptItem[];
   shiEmoji?: ShiEmojiConfig;
   shiEmojiInstalled?: boolean;
+  wanxiangAdvanced?: WanxiangAdvancedConfig;
   switcherHotkeys?: string[];
   schemas?: SchemaItem[];
   userDir?: string;
@@ -52,6 +55,7 @@ interface RimeIceViewProps {
   onCustomDictsChange?: (customDicts: CustomDictItem[]) => void;
   onCustomLuaScriptsChange?: (scripts: CustomLuaScriptItem[]) => void;
   onShiEmojiChange?: (next: ShiEmojiConfig) => void;
+  onWanxiangAdvancedChange?: (next: WanxiangAdvancedConfig) => void;
   onSchemasChange?: (schemas: SchemaItem[]) => void;
   onNavigateToStore?: () => void;
   onRefresh?: () => Promise<void>;
@@ -66,6 +70,7 @@ export const RimeIceView: React.FC<RimeIceViewProps> = ({
   customLuaScripts = [],
   shiEmoji,
   shiEmojiInstalled = false,
+  wanxiangAdvanced,
   switcherHotkeys,
   schemas = [],
   userDir,
@@ -75,6 +80,7 @@ export const RimeIceView: React.FC<RimeIceViewProps> = ({
   onCustomDictsChange,
   onCustomLuaScriptsChange,
   onShiEmojiChange,
+  onWanxiangAdvancedChange,
   onSchemasChange,
   onNavigateToStore,
   onRefresh,
@@ -377,13 +383,18 @@ export const RimeIceView: React.FC<RimeIceViewProps> = ({
     <div style={{ display: 'flex', flexDirection: 'column', gap: '22px' }}>
       {showSchemaDicts && (
         <>
-          {/* 方案特色智能功能与快捷指令手册专区 */}
-      <div className="glass-panel" style={{ padding: '24px', borderRadius: '16px' }}>
+          {/* 快捷指令手册（只读参考，已移至页面最底部并默认收起） */}
+          <details className="glass-panel" style={{ order: 99, padding: '16px 20px', borderRadius: '8px' }}>
+            <summary style={{ cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '8px', fontSize: '14px', fontWeight: 700, color: 'var(--text-main)', userSelect: 'none' }}>
+              <Compass size={17} color="var(--accent)" />
+              <span>方案特色智能功能与快捷指令手册（只读速查 · 点击展开）</span>
+            </summary>
+            <div style={{ marginTop: '14px' }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '8px' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-            <Compass size={22} color="#38bdf8" />
-            <span style={{ fontSize: '17px', fontWeight: 700, color: 'var(--text-main)' }}>
-              方案特色智能功能与快捷指令手册
+            <Compass size={18} color="#38bdf8" />
+            <span style={{ fontSize: '15px', fontWeight: 700, color: 'var(--text-main)' }}>
+              快捷指令速查表
             </span>
           </div>
 
@@ -621,10 +632,22 @@ export const RimeIceView: React.FC<RimeIceViewProps> = ({
             ))}
           </div>
         )}
-      </div>
+            </div>
+          </details>
 
-      {/* 输入方案选单与优先级（紧跟特色功能介绍之后，先看介绍再选方案进行设置） */}
+      {/* 快捷指令开关与自定义触发键（位于词库管理之后、只读手册之前） */}
+      {isWanxiang && onWanxiangAdvancedChange && (
+        <div style={{ order: 90 }}>
+          <WanxiangQuickCmdsCard
+            value={wanxiangAdvanced || {}}
+            onChange={onWanxiangAdvancedChange}
+          />
+        </div>
+      )}
+
+      {/* 输入方案选单与优先级 */}
       {onSchemasChange && (
+        <div style={{ order: 1 }}>
         <SchemaListCard
           schemas={schemas}
           onSchemasChange={onSchemasChange}
@@ -633,10 +656,11 @@ export const RimeIceView: React.FC<RimeIceViewProps> = ({
             setManualSchemaId(newDefaultId);
           }}
         />
+        </div>
       )}
 
       {/* 词库与字表定制专区 (按方案动态智能解析真实主词库) */}
-      <div className="glass-panel" style={{ padding: '24px', borderRadius: '16px' }}>
+      <div className="glass-panel" style={{ order: 2, padding: '24px', borderRadius: '16px' }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '8px', flexWrap: 'wrap', gap: '10px' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '10px', fontSize: '17px', fontWeight: 700, color: 'var(--text-main)' }}>
             <Database size={20} color="#34d399" />
@@ -1325,14 +1349,14 @@ export const RimeIceView: React.FC<RimeIceViewProps> = ({
 
       {showSwitches && (
         <>
-      {/* 拼音运算与模糊音 */}
-      <div className="glass-panel" style={{ padding: '24px', borderRadius: '16px' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '10px', fontSize: '17px', fontWeight: 700, color: 'var(--text-main)', marginBottom: '8px' }}>
-          <Sparkles size={20} color="#38bdf8" />
-          <span>拼音运算与模糊音（Speller Algebra）</span>
+      {/* 3. 拼音运算与模糊音（一次配置长期生效，排在核心开关与候选排序之后） */}
+      <div className="glass-panel" style={{ order: 4, padding: '20px', borderRadius: '8px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '15px', fontWeight: 700, color: 'var(--text-main)', marginBottom: '4px' }}>
+          <Sparkles size={17} color="var(--accent)" />
+          <span>3. 拼音模糊音设置（一次配置长期生效）</span>
         </div>
-        <p style={{ fontSize: '13px', color: 'var(--text-muted)', marginBottom: '18px' }}>
-          勾选容易读错或混淆的发音规则，自动生成补丁（写入 <span className="mono" style={{ color: '#38bdf8' }}>{selectedSchemaId}.custom.yaml</span>）。
+        <p style={{ fontSize: '12px', color: 'var(--text-muted)', marginBottom: '14px' }}>
+          勾选容易混淆的声母/韵母（如平翘舌、前后鼻音），保存后自动写入 <span className="mono">{selectedSchemaId}.custom.yaml</span>。
         </p>
 
         {isNonFullPinyin ? (
@@ -1610,14 +1634,17 @@ export const RimeIceView: React.FC<RimeIceViewProps> = ({
         </div>
       )}
 
-      {/* Emoji、反查及 Markdown 居中 */}
-      <div className="glass-panel" style={{ padding: '24px', borderRadius: '16px' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '10px', fontSize: '17px', fontWeight: 700, color: 'var(--text-main)', marginBottom: '16px' }}>
-          <Smile size={20} color="#fbbf24" />
-          <span>输入特性与反查扩展</span>
+      {/* 1. 核心输入开关、语言模型与预测（最高频/最重要，置顶展示） */}
+      <div className="glass-panel" style={{ order: 1, padding: '20px', borderRadius: '8px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '15px', fontWeight: 700, color: 'var(--text-main)', marginBottom: '4px' }}>
+          <Smile size={17} color="var(--accent)" />
+          <span>1. 核心语言模型、预测与常用输入开关（最常用）</span>
+        </div>
+        <div style={{ fontSize: '12px', color: 'var(--text-muted)', marginBottom: '14px' }}>
+          按使用频率排序：优先配置整句语言模型与上屏联想，再按需调整简繁、标点、Emoji、声调注释等日常开关。
         </div>
 
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '14px' }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '12px' }}>
           {/* 候选词旁显示拼音 (注音提示) */}
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '14px 16px', borderRadius: '10px', backgroundColor: 'var(--bg-tertiary)', border: toggles.spelling_hints ? '1px solid #38bdf8' : '1px solid var(--border)', gap: '12px', minWidth: 0, overflow: 'hidden' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flex: 1, minWidth: 0 }}>
@@ -2143,17 +2170,51 @@ export const RimeIceView: React.FC<RimeIceViewProps> = ({
             </div>
           )}
 
-          {/* Octagram 上下文语言模型卡片 (雾凇全拼与双拼 / 万象 / 白霜 / 薄荷 / 本地检测到模型) */}
+          {/* 万象上下文学习与上屏联想预测 (user_predict) - 置顶核心项 */}
+          {isWanxiang && (
+            <div style={{ order: -1, gridColumn: '1 / -1', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px', padding: '14px 16px', borderRadius: '8px', backgroundColor: 'var(--bg-tertiary)', border: (toggles.user_predict_mode ?? 0) > 0 ? '1px solid var(--accent)' : '1px solid var(--border)' }}>
+              <div>
+                <div style={{ fontSize: '14px', fontWeight: 700, color: 'var(--text-main)', marginBottom: '2px' }}>
+                  上屏联想与上下文预测（user_predict）
+                </div>
+                <div style={{ fontSize: '12px', color: 'var(--text-dim)' }}>
+                  控制打完一个词后是否根据上下文调频或自动弹出下一个词的联想候选（默认关闭）
+                </div>
+              </div>
+              <select
+                value={toggles.user_predict_mode ?? 0}
+                onChange={(e) => updateToggles({ user_predict_mode: parseInt(e.target.value, 10) || 0 })}
+                style={{ padding: '6px 10px', borderRadius: '4px', fontSize: '12.5px', fontWeight: 600, flexShrink: 0 }}
+              >
+                <option value={0}>关闭预测</option>
+                <option value={1}>上下文调频（隐式优化排序）</option>
+                <option value={2}>弹出预测（上屏后直接显示联想词）</option>
+              </select>
+            </div>
+          )}
+
+          {/* 万象高级模块全量配置（低频折叠，排在卡片最底部） */}
+          {isWanxiang && onWanxiangAdvancedChange && (
+            <div style={{ order: 99, gridColumn: '1 / -1' }}>
+              <WanxiangAdvancedCard
+                value={wanxiangAdvanced || {}}
+                onChange={onWanxiangAdvancedChange}
+              />
+            </div>
+          )}
+
+          {/* Octagram 上下文语言模型卡片（核心引擎，置顶第一项） */}
           {(isWanxiang || isIce || isFrost || isMint || availableGrammarModels.length > 0) && (
             <div
               style={{
+                order: -2,
                 gridColumn: '1 / -1',
-                marginTop: '4px',
-                padding: '18px 20px',
-                borderRadius: '12px',
-                backgroundColor: toggles.enable_grammar ? 'rgba(2, 132, 199, 0.06)' : 'var(--bg-tertiary)',
-                border: toggles.enable_grammar ? '1.5px solid #0284c7' : '1px solid var(--border)',
-                transition: 'all 0.25s ease',
+                marginBottom: '2px',
+                padding: '16px 18px',
+                borderRadius: '8px',
+                backgroundColor: toggles.enable_grammar ? 'var(--accent-glow)' : 'var(--bg-tertiary)',
+                border: toggles.enable_grammar ? '1px solid var(--accent)' : '1px solid var(--border)',
+                transition: 'all 0.2s ease',
               }}
             >
               {/* 卡片顶部行 */}
@@ -2434,41 +2495,53 @@ export const RimeIceView: React.FC<RimeIceViewProps> = ({
         </div>
       </div>
 
-      <CandidateSortingCard
-        toggles={toggles}
-        isIce={isIce}
-        isIceDoublePinyin={isIceDoublePinyin}
-        updateToggles={updateToggles}
-      />
-
-      {onCustomLuaScriptsChange && (
-        <CustomLuaCard
-          userDir={userDir}
-          scripts={customLuaScripts}
-          onChange={onCustomLuaScriptsChange}
-          onRefresh={onRefresh}
+      <div style={{ order: 2 }}>
+        <CandidateSortingCard
+          toggles={toggles}
+          isIce={isIce}
+          isIceDoublePinyin={isIceDoublePinyin}
+          updateToggles={updateToggles}
         />
-      )}
+      </div>
 
-      {onShiEmojiChange && (
-        <ShiEmojiCard
-          installed={shiEmojiInstalled}
-          switcherHotkeys={switcherHotkeys}
-          config={
-            shiEmoji || {
-              enabled: false,
-              default_state: 'remember',
-              tier: 'general',
-              zero_key: false,
-              emoji_only: false,
-              skin: 'default',
-              gender: 'neutral',
-              adult: true,
-            }
-          }
-          onChange={onShiEmojiChange}
-          onNavigateToStore={onNavigateToStore}
-        />
+      {/* 4. 低频扩展：自定义 Lua 脚本与诗 Emoji 插件（默认收起） */}
+      {(onCustomLuaScriptsChange || onShiEmojiChange) && (
+        <details className="glass-panel" style={{ order: 5, padding: '16px 20px', borderRadius: '8px' }}>
+          <summary style={{ cursor: 'pointer', fontSize: '14px', fontWeight: 700, color: 'var(--text-main)', userSelect: 'none' }}>
+            4. 高级插件与脚本扩展（自定义 Lua 脚本 / 诗 Emoji · 低频，点击展开）
+          </summary>
+          <div style={{ marginTop: '14px', display: 'flex', flexDirection: 'column', gap: '16px' }}>
+            {onCustomLuaScriptsChange && (
+              <CustomLuaCard
+                userDir={userDir}
+                scripts={customLuaScripts}
+                onChange={onCustomLuaScriptsChange}
+                onRefresh={onRefresh}
+              />
+            )}
+
+            {onShiEmojiChange && (
+              <ShiEmojiCard
+                installed={shiEmojiInstalled}
+                switcherHotkeys={switcherHotkeys}
+                config={
+                  shiEmoji || {
+                    enabled: false,
+                    default_state: 'remember',
+                    tier: 'general',
+                    zero_key: false,
+                    emoji_only: false,
+                    skin: 'default',
+                    gender: 'neutral',
+                    adult: true,
+                  }
+                }
+                onChange={onShiEmojiChange}
+                onNavigateToStore={onNavigateToStore}
+              />
+            )}
+          </div>
+        </details>
       )}
         </>
       )}

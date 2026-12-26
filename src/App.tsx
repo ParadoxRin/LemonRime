@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
+import { getCurrentWindow } from '@tauri-apps/api/window';
 import packageJson from '../package.json';
 import {
   EnvironmentStatus,
@@ -13,23 +14,20 @@ import {
 } from './types';
 import { DashboardView } from './components/DashboardView';
 import { AppearanceView } from './components/AppearanceView';
-import { RimeIceView } from './components/RimeIceView';
+import { WanxiangCoreView } from './components/WanxiangCoreView';
 import { KeysView } from './components/KeysView';
 import { PhrasesView } from './components/PhrasesView';
-import { AppRulesView } from './components/AppRulesView';
 import { BackupDiffView } from './components/BackupDiffView';
-import { StatsView } from './components/StatsView';
-import { SchemaStoreView } from './components/SchemaStoreView';
 import {
   LayoutDashboard,
   Palette,
   Sparkles,
-  SlidersHorizontal,
   Download,
   Keyboard,
   BookA,
   Monitor,
   History,
+  FolderOpen,
   RefreshCw,
   Save,
   CheckCircle2,
@@ -54,20 +52,58 @@ export function App() {
   const [toastMessage, setToastMessage] = useState<{ text: string; type: 'success' | 'error' } | null>(null);
   const [lastDeployResult, setLastDeployResult] = useState<DeployResult | null>(null);
 
-  // 主题模式管理 (暗黑 / 亮色)
-  const [theme, setTheme] = useState<'dark' | 'light'>(() => {
-    const saved = localStorage.getItem('weaseltune_theme');
-    if (saved === 'light' || saved === 'dark') return saved;
-    return window.matchMedia?.('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+  // 主题模式管理 (auto: 自动跟随 Windows 系统 | light | dark)
+  const [themeMode, setThemeMode] = useState<'auto' | 'light' | 'dark'>(() => {
+    const saved = localStorage.getItem('weaseltune_theme_mode');
+    if (saved === 'auto' || saved === 'light' || saved === 'dark') return saved;
+    return 'auto';
   });
+  const [systemTheme, setSystemTheme] = useState<'dark' | 'light'>(() =>
+    window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
+  );
+  const theme: 'dark' | 'light' = themeMode === 'auto' ? systemTheme : themeMode;
+
+  useEffect(() => {
+    // 1. 通过 Windows 注册表读取权威系统主题（避免 WebView2 初始值延迟）
+    invoke<string>('get_system_theme')
+      .then((sys) => {
+        if (sys === 'dark' || sys === 'light') setSystemTheme(sys);
+      })
+      .catch(() => {});
+
+    // 2. 监听 WebView2 prefers-color-scheme 变化
+    const mq = window.matchMedia?.('(prefers-color-scheme: dark)');
+    const onMqChange = (e: MediaQueryListEvent) => setSystemTheme(e.matches ? 'dark' : 'light');
+    mq?.addEventListener('change', onMqChange);
+
+    // 3. 监听 Tauri 原生窗口系统主题切换事件
+    let unlistenWinTheme: (() => void) | null = null;
+    getCurrentWindow()
+      .onThemeChanged(({ payload }) => {
+        if (payload === 'dark' || payload === 'light') {
+          setSystemTheme(payload);
+        }
+      })
+      .then((fn) => {
+        unlistenWinTheme = fn;
+      })
+      .catch(() => {});
+
+    return () => {
+      mq?.removeEventListener('change', onMqChange);
+      if (unlistenWinTheme) unlistenWinTheme();
+    };
+  }, []);
 
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme);
-    localStorage.setItem('weaseltune_theme', theme);
-  }, [theme]);
+    localStorage.setItem('weaseltune_theme_mode', themeMode);
+    // 同步原生 Windows 11 窗口标题栏深/浅色（auto 时传 "auto" 让系统原生托管）
+    invoke('set_window_theme', { mode: themeMode }).catch(() => {});
+  }, [theme, themeMode]);
 
   const toggleTheme = () => {
-    setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'));
+    setThemeMode((prev) => (prev === 'auto' ? 'light' : prev === 'light' ? 'dark' : 'auto'));
   };
 
   const [updateInfo, setUpdateInfo] = useState<{
@@ -454,19 +490,6 @@ export function App() {
     loadInitialData();
   }, []);
 
-  const handleStatsToggled = (enabled: boolean) => {
-    setConfig((prev) => {
-      if (!prev) return prev;
-      return {
-        ...prev,
-        rime_ice_toggles: {
-          ...prev.rime_ice_toggles,
-          enable_typing_stats: enabled,
-        },
-      };
-    });
-  };
-
   // 保存补丁并按需重新部署
   const handleSaveAndDeploy = async (autoDeploy: boolean) => {
     if (!config || !env || saving || deploying) return;
@@ -651,394 +674,212 @@ export function App() {
     });
   };
 
-  const navItems = [
-    { id: 'dashboard', label: '仪表盘', icon: LayoutDashboard },
-    { id: 'schema_store', label: '方案下载与更新', icon: Download },
-    { id: 'rime_ice', label: '方案与词库', icon: Sparkles },
-    { id: 'schema_features', label: '方案特性开关', icon: SlidersHorizontal },
-    { id: 'appearance', label: '外观与皮肤', icon: Palette },
-    { id: 'keys', label: '输入行为与按键', icon: Keyboard },
-    { id: 'phrases', label: '自定义短语', icon: BookA },
-    { id: 'app_rules', label: '应用专属规则', icon: Monitor },
-    { id: 'backups', label: '配置备份与恢复', icon: History },
+  const navGroups = [
+    {
+      title: '概览',
+      items: [
+        { id: 'dashboard', label: '仪表盘', icon: LayoutDashboard },
+      ],
+    },
+    {
+      title: '万象与按键',
+      items: [
+        { id: 'keys', label: '中英文与按键', icon: Keyboard },
+        { id: 'wanxiang_core', label: '词库与特性', icon: Sparkles },
+        { id: 'phrases', label: '自定义短语', icon: BookA },
+      ],
+    },
+    {
+      title: '外观与维护',
+      items: [
+        { id: 'appearance', label: '外观与渲染', icon: Palette },
+        { id: 'backups', label: '本地备份与恢复', icon: History },
+      ],
+    },
   ];
+  const navItems = navGroups.flatMap((g) => g.items);
+  const currentGroup = navGroups.find((g) => g.items.some((i) => i.id === activeTab));
+  const currentNavItem = navItems.find((n) => n.id === activeTab);
 
   return (
-    <div style={{ display: 'flex', height: '100vh', width: '100vw', backgroundColor: 'var(--bg-primary)' }}>
-      {/* 左侧侧边栏 */}
-      <aside
+    <div style={{ display: 'flex', flexDirection: 'column', height: '100vh', width: '100vw', backgroundColor: 'var(--bg-primary)' }}>
+      {/* Windows 11 资源管理器顶部地址栏与命令栏 */}
+      <header
         style={{
-          width: '260px',
-          borderRight: '1px solid var(--border)',
+          height: '48px',
+          borderBottom: '1px solid var(--border)',
           backgroundColor: 'var(--bg-secondary)',
           display: 'flex',
-          flexDirection: 'column',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          padding: '0 14px',
+          gap: '12px',
           flexShrink: 0,
         }}
       >
-        {/* 产品 Brand */}
-        <div
-          style={{
-            padding: '20px',
-            borderBottom: '1px solid var(--border)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-          }}
-        >
-          <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+        {/* 左侧：应用标识 + 资源管理器风格地址面包屑 */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0, flex: 1 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexShrink: 0, paddingRight: '6px' }}>
             <img
               src="/Rime_logo.svg"
               alt="Rime Logo"
-              style={{
-                width: '36px',
-                height: '36px',
-                objectFit: 'contain',
-                boxShadow: '0 2px 10px rgba(0, 0, 0, 0.2)',
-              }}
+              style={{ width: '20px', height: '20px', objectFit: 'contain' }}
             />
-            <span style={{ fontSize: '18px', fontWeight: 800, color: 'var(--text-main)', letterSpacing: '-0.3px' }}>
+            <span style={{ fontSize: '13.5px', fontWeight: 600, color: 'var(--text-main)' }}>
               WeaselTune
             </span>
           </div>
 
+          {/* 仿 Windows 11 文件资源管理器地址栏 */}
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: '6px',
+              height: '30px',
+              padding: '0 10px',
+              borderRadius: '4px',
+              backgroundColor: 'var(--bg-card)',
+              border: '1px solid var(--border)',
+              fontSize: '12.5px',
+              color: 'var(--text-muted)',
+              flex: '0 1 420px',
+              minWidth: '180px',
+              overflow: 'hidden',
+              whiteSpace: 'nowrap',
+            }}
+          >
+            <span style={{ color: 'var(--text-dim)' }}>小狼毫配置</span>
+            <span style={{ color: 'var(--text-dim)', opacity: 0.7 }}>›</span>
+            <span style={{ color: 'var(--text-muted)' }}>{currentGroup?.title || '概览'}</span>
+            <span style={{ color: 'var(--text-dim)', opacity: 0.7 }}>›</span>
+            <span style={{ color: 'var(--text-main)', fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis' }}>
+              {currentNavItem?.label}
+            </span>
+          </div>
+
+          {env?.rime_user_dir && (
+            <button
+              type="button"
+              className="win11-btn"
+              onClick={() => invoke('open_in_explorer', { path: env.rime_user_dir }).catch(() => {})}
+              title={`在文件资源管理器中打开 ${env.rime_user_dir}`}
+              style={{ flexShrink: 0 }}
+            >
+              <FolderOpen size={14} />
+              <span>打开配置目录</span>
+            </button>
+          )}
+        </div>
+
+        {/* 右侧：Windows 11 命令栏操作 */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexShrink: 0 }}>
           <button
             type="button"
-            onClick={() => openExternalUrl('https://github.com/harry10086/WeaselTune')}
+            className="win11-btn"
+            onClick={toggleTheme}
+            title="点击循环切换主题模式：跟随 Windows 系统 → 浅色 → 深色"
+          >
+            {themeMode === 'auto' ? (
+              <>
+                <Monitor size={14} />
+                <span>跟随系统</span>
+              </>
+            ) : themeMode === 'light' ? (
+              <>
+                <Sun size={14} />
+                <span>浅色</span>
+              </>
+            ) : (
+              <>
+                <Moon size={14} />
+                <span>深色</span>
+              </>
+            )}
+          </button>
+
+          <button
+            type="button"
+            className="win11-btn"
+            onClick={() => handleSaveAndDeploy(false)}
+            disabled={saving || deploying || !config}
+          >
+            <Save size={14} />
+            <span>仅保存补丁</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => handleSaveAndDeploy(true)}
+            disabled={saving || deploying || !config || !env?.weasel_installed}
+            className="btn-primary"
             style={{
               display: 'inline-flex',
               alignItems: 'center',
-              gap: '4px',
-              padding: '4px 6px',
-              borderRadius: '6px',
-              backgroundColor: 'transparent',
-              border: 'none',
-              color: 'var(--text-muted)',
-              cursor: 'pointer',
-              transition: 'color 0.15s ease',
-            }}
-            title="访问 GitHub 项目仓库 (WeaselTune)"
-            onMouseEnter={(e) => {
-              e.currentTarget.style.color = 'var(--text-main)';
-            }}
-            onMouseLeave={(e) => {
-              e.currentTarget.style.color = 'var(--text-muted)';
+              gap: '6px',
+              height: '30px',
+              padding: '0 14px',
+              fontSize: '12.5px',
+              cursor: (saving || deploying) ? 'not-allowed' : 'pointer',
+              opacity: (saving || deploying) ? 0.65 : 1,
             }}
           >
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
-              <path fillRule="evenodd" clipRule="evenodd" d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.53 1.032 1.53 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0112 6.844c.85.004 1.705.115 2.504.337 1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.019 10.019 0 0022 12.017C22 6.484 17.522 2 12 2z" />
-            </svg>
-            <ExternalLink size={12} style={{ opacity: 0.7 }} />
+            <RefreshCw size={14} className={(saving || deploying) ? 'spin' : ''} />
+            <span>{(saving || deploying) ? '正在部署...' : '保存并重新部署'}</span>
           </button>
         </div>
+      </header>
 
-        {/* 导航菜单 */}
-        <nav style={{ padding: '16px 12px', display: 'flex', flexDirection: 'column', gap: '6px', flex: 1 }}>
-          {navItems.map((item) => {
-            const Icon = item.icon;
-            const isActive = activeTab === item.id;
-            return (
-              <button
-                key={item.id}
-                onClick={() => setActiveTab(item.id)}
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '12px',
-                  padding: '12px 16px',
-                  borderRadius: '10px',
-                  backgroundColor: isActive ? 'var(--accent-glow)' : 'transparent',
-                  color: isActive ? 'var(--accent)' : 'var(--text-muted)',
-                  border: isActive ? '1px solid var(--border-accent)' : '1px solid transparent',
-                  fontSize: '14px',
-                  fontWeight: isActive ? 700 : 500,
-                  cursor: 'pointer',
-                  textAlign: 'left',
-                  transition: 'all 0.15s ease',
-                }}
-              >
-                <Icon size={18} />
-                <span>{item.label}</span>
-              </button>
-            );
-          })}
-        </nav>
-
-        {/* 底部环境状态与检查更新 */}
-        <div style={{ padding: '16px 20px', borderTop: '1px solid var(--border)', fontSize: '12px', color: 'var(--text-dim)', display: 'flex', flexDirection: 'column', gap: '10px' }}>
-          <div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '4px' }}>
-              <span style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: env?.weasel_installed ? '#34d399' : '#f43f5e' }} />
-              <span style={{ color: 'var(--text-main)', fontWeight: 600 }}>
-                Weasel {env?.weasel_version || '未就绪'}
-              </span>
-            </div>
-            <div className="mono" style={{ fontSize: '11px', color: 'var(--text-muted)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-              主方案: {env?.active_schema_name || '雾凇拼音'}
-            </div>
-          </div>
-
-          {/* 检查更新按钮与结果反馈 */}
-          <div style={{ paddingTop: '8px', borderTop: '1px solid var(--border-light)' }}>
-            <button
-              type="button"
-              onClick={() => checkForUpdates(false)}
-              disabled={updateInfo.status === 'checking'}
-              style={{
-                width: '100%',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                gap: '6px',
-                padding: '6px 10px',
-                borderRadius: '8px',
-                backgroundColor: 'var(--bg-tertiary)',
-                color: 'var(--text-primary)',
-                border: '1px solid var(--border)',
-                fontSize: '12px',
-                fontWeight: 600,
-                cursor: updateInfo.status === 'checking' ? 'not-allowed' : 'pointer',
-                transition: 'all 0.15s ease',
-              }}
-              title="连接 GitHub 检测 WeaselTune 最新版本"
-            >
-              <RefreshCw size={13} className={updateInfo.status === 'checking' ? 'spin' : ''} />
-              <span>{updateInfo.status === 'checking' ? '正在检查更新...' : '检查版本更新'}</span>
-            </button>
-
-            {updateInfo.status === 'available' && (
-              <div
-                style={{
-                  marginTop: '8px',
-                  padding: '8px 10px',
-                  borderRadius: '6px',
-                  backgroundColor: 'rgba(56, 189, 248, 0.12)',
-                  border: '1px solid rgba(56, 189, 248, 0.3)',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  gap: '4px',
-                }}
-              >
-                <div style={{ color: '#38bdf8', fontWeight: 700, fontSize: '12px', display: 'flex', alignItems: 'center', gap: '4px' }}>
-                  <span>🎉 发现新版本 {updateInfo.latestVersion}</span>
-                </div>
-                {selfUpdating && selfUpdateProgress && (
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', marginTop: '2px' }}>
-                    <div style={{ fontSize: '11px', color: 'var(--text-muted)', lineHeight: 1.4 }}>
-                      {selfUpdateProgress.message}
-                    </div>
-                    <div style={{ width: '100%', height: '5px', borderRadius: '999px', backgroundColor: 'rgba(148, 163, 184, 0.25)', overflow: 'hidden' }}>
-                      <div
-                        style={{
-                          width: `${Math.max(4, Math.min(100, selfUpdateProgress.percent))}%`,
-                          height: '100%',
-                          backgroundColor: '#0ea5e9',
-                          transition: 'width 0.2s ease',
-                        }}
-                      />
-                    </div>
-                  </div>
-                )}
-                {selfUpdateError && (
-                  <div style={{ fontSize: '11px', color: '#f87171', lineHeight: 1.4, marginTop: '2px' }}>
-                    {selfUpdateError}
-                  </div>
-                )}
-                <button
-                  type="button"
-                  disabled={selfUpdating}
-                  onClick={() => handleSelfUpdate()}
-                  style={{
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: '4px',
-                    fontSize: '11px',
-                    fontWeight: 600,
-                    color: '#ffffff',
-                    backgroundColor: selfUpdating ? '#64748b' : '#0284c7',
-                    padding: '5px 8px',
-                    borderRadius: '4px',
-                    border: 'none',
-                    cursor: selfUpdating ? 'not-allowed' : 'pointer',
-                    marginTop: '2px',
-                    justifyContent: 'center',
-                  }}
-                >
-                  <Download size={11} />
-                  {selfUpdating ? '正在自动更新...' : '一键自动更新'}
-                </button>
-                <div style={{ display: 'flex', gap: '6px', marginTop: '2px' }}>
-                  {selfUpdateError && !selfUpdating && (
-                    <button
-                      type="button"
-                      onClick={() => handleSelfUpdate('https://ghfast.top')}
-                      style={{
-                        flex: 1,
-                        fontSize: '11px',
-                        color: '#38bdf8',
-                        backgroundColor: 'transparent',
-                        border: '1px solid rgba(56, 189, 248, 0.4)',
-                        borderRadius: '4px',
-                        padding: '3px 6px',
-                        cursor: 'pointer',
-                      }}
-                    >
-                      镜像重试
-                    </button>
-                  )}
-                  <button
-                    type="button"
-                    onClick={() => openExternalUrl(updateInfo.releaseUrl || 'https://github.com/harry10086/WeaselTune/releases')}
-                    style={{
-                      flex: 1,
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      gap: '3px',
-                      fontSize: '11px',
-                      color: 'var(--text-muted)',
-                      backgroundColor: 'transparent',
-                      border: '1px solid var(--border)',
-                      borderRadius: '4px',
-                      padding: '3px 6px',
-                      cursor: 'pointer',
-                    }}
-                  >
-                    发布页
-                    <ExternalLink size={10} />
-                  </button>
-                </div>
-              </div>
-            )}
-
-            {updateInfo.status === 'latest' && (
-              <div style={{ marginTop: '8px', padding: '6px 8px', borderRadius: '6px', backgroundColor: 'rgba(52, 211, 153, 0.1)', border: '1px solid rgba(52, 211, 153, 0.25)', fontSize: '11px', color: '#34d399', textAlign: 'center', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '4px' }}>
-                <CheckCircle2 size={12} />
-                <span>已是最新版本 (v{packageJson.version})</span>
-              </div>
-            )}
-
-            {updateInfo.status === 'error' && (
-              <div style={{ marginTop: '6px', fontSize: '11px', color: '#f87171', textAlign: 'center', display: 'flex', flexDirection: 'column', gap: '2px' }}>
-                <span>{updateInfo.errorMessage}</span>
-                <button
-                  type="button"
-                  onClick={() => openExternalUrl(updateInfo.releaseUrl || 'https://github.com/harry10086/WeaselTune/releases')}
-                  style={{
-                    color: 'var(--accent)',
-                    background: 'none',
-                    border: 'none',
-                    cursor: 'pointer',
-                    textDecoration: 'underline',
-                    fontSize: '11px',
-                  }}
-                >
-                  直接打开 Releases 页面
-                </button>
-              </div>
-            )}
-
-
-          </div>
-        </div>
-      </aside>
-
-      {/* 右侧主工作区 */}
-      <main style={{ flex: 1, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
-        {/* 顶部全局动作栏 */}
-        <header
+      {/* 中间主体：左侧资源管理器导航窗格 + 右侧内容画布 */}
+      <div style={{ display: 'flex', flex: 1, overflow: 'hidden' }}>
+        <aside
           style={{
-            height: '68px',
-            borderBottom: '1px solid var(--border)',
+            width: '232px',
+            borderRight: '1px solid var(--border)',
             backgroundColor: 'var(--bg-secondary)',
             display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            padding: '0 28px',
+            flexDirection: 'column',
             flexShrink: 0,
+            overflowY: 'auto',
+            padding: '10px 8px',
+            gap: '10px',
           }}
         >
-          <div style={{ fontSize: '16px', fontWeight: 700, color: 'var(--text-main)' }}>
-            {navItems.find((n) => n.id === activeTab)?.label}
-          </div>
-
-          <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-            {/* 主题切换按钮 */}
-            <button
-              type="button"
-              onClick={toggleTheme}
-              title={theme === 'dark' ? '切换至亮色模式 (日间)' : '切换至暗黑模式 (夜间)'}
+          {navGroups.map((group, gIdx) => (
+            <div
+              key={group.title}
               style={{
                 display: 'flex',
-                alignItems: 'center',
-                gap: '6px',
-                padding: '8px 12px',
-                borderRadius: '8px',
-                backgroundColor: 'var(--bg-tertiary)',
-                border: '1px solid var(--border)',
-                color: 'var(--text-main)',
-                fontSize: '13px',
-                fontWeight: 600,
-                cursor: 'pointer',
-                transition: 'all 0.2s ease',
+                flexDirection: 'column',
+                gap: '2px',
+                paddingTop: gIdx > 0 ? '8px' : 0,
+                borderTop: gIdx > 0 ? '1px solid var(--border)' : 'none',
               }}
             >
-              {theme === 'dark' ? (
-                <>
-                  <Sun size={15} color="#fbbf24" />
-                  <span style={{ fontSize: '12px' }}>亮色</span>
-                </>
-              ) : (
-                <>
-                  <Moon size={15} color="#0284c7" />
-                  <span style={{ fontSize: '12px' }}>暗黑</span>
-                </>
-              )}
-            </button>
+              <div style={{ fontSize: '11px', fontWeight: 600, color: 'var(--text-dim)', padding: '2px 12px 4px', letterSpacing: '0.2px' }}>
+                {group.title}
+              </div>
+              {group.items.map((item) => {
+                const Icon = item.icon;
+                const isActive = activeTab === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => setActiveTab(item.id)}
+                    className={`win11-nav-item ${isActive ? 'active' : ''}`}
+                  >
+                    <Icon size={15} style={{ color: isActive ? 'var(--accent)' : 'var(--text-muted)', flexShrink: 0 }} />
+                    <span>{item.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+          ))}
+        </aside>
 
-            {/* 保存配置按钮 */}
-            <button
-              onClick={() => handleSaveAndDeploy(false)}
-              disabled={saving || deploying || !config}
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: '8px',
-                padding: '9px 16px',
-                borderRadius: '8px',
-                backgroundColor: 'var(--bg-tertiary)',
-                border: '1px solid var(--border)',
-                color: 'var(--text-main)',
-                fontSize: '13px',
-                fontWeight: 600,
-                cursor: (saving || deploying) ? 'not-allowed' : 'pointer',
-                opacity: (saving || deploying) ? 0.6 : 1,
-              }}
-            >
-              <Save size={16} /> 仅保存补丁
-            </button>
-
-            {/* 保存并静默重新部署按钮 */}
-            <button
-              onClick={() => handleSaveAndDeploy(true)}
-              disabled={saving || deploying || !config || !env?.weasel_installed}
-              className="btn-primary"
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: '8px',
-                padding: '9px 20px',
-                borderRadius: '8px',
-                fontSize: '13px',
-                cursor: (saving || deploying) ? 'not-allowed' : 'pointer',
-                opacity: (saving || deploying) ? 0.7 : 1,
-              }}
-            >
-              <RefreshCw size={16} className={(saving || deploying) ? 'spin' : ''} />
-              {(saving || deploying) ? '正在部署中...' : '保存并重新部署'}
-            </button>
-          </div>
-        </header>
+        {/* 右侧主工作区 */}
+        <main style={{ flex: 1, display: 'flex', flexDirection: 'column', overflow: 'hidden', backgroundColor: 'var(--bg-primary)' }}>
 
         {/* 内容滚动画布 */}
         <div style={{ flex: 1, overflowY: 'auto', padding: '28px' }}>
@@ -1198,24 +1039,17 @@ export function App() {
           ) : (
             <>
               {activeTab === 'dashboard' && (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '22px' }}>
-                  <DashboardView
-                    env={env}
-                    loading={loading}
-                    onRefreshEnv={loadInitialData}
-                    onDeploy={handleDeployOnly}
-                    deploying={deploying}
-                    lastDeployResult={lastDeployResult}
-                    onNavigate={setActiveTab}
-                    enableGrammar={Boolean(config?.rime_ice_toggles?.enable_grammar)}
-                    activeGrammarModel={config?.rime_ice_toggles?.grammar_model || ''}
-                  />
-                  <StatsView
-                    userDir={env?.rime_user_dir}
-                    showToast={showToast}
-                    onStatsToggled={handleStatsToggled}
-                  />
-                </div>
+                <DashboardView
+                  env={env}
+                  loading={loading}
+                  onRefreshEnv={loadInitialData}
+                  onDeploy={handleDeployOnly}
+                  deploying={deploying}
+                  lastDeployResult={lastDeployResult}
+                  onNavigate={setActiveTab}
+                  enableGrammar={Boolean(config?.rime_ice_toggles?.enable_grammar)}
+                  activeGrammarModel={config?.rime_ice_toggles?.grammar_model || ''}
+                />
               )}
 
               {activeTab === 'appearance' && config && (
@@ -1231,37 +1065,16 @@ export function App() {
                 />
               )}
 
-              {(activeTab === 'rime_ice' || activeTab === 'schema_features') && config && (
-                <RimeIceView
-                  mode={activeTab === 'rime_ice' ? 'schema_dicts' : 'switches'}
+              {activeTab === 'wanxiang_core' && config && (
+                <WanxiangCoreView
                   fuzzy={config.fuzzy_pinyin}
                   toggles={config.rime_ice_toggles}
-                  dictFiles={config.dict_files}
-                  customDicts={config.custom_dicts || []}
-                  customLuaScripts={config.custom_lua_scripts || []}
-                  shiEmoji={config.shi_emoji}
-                  shiEmojiInstalled={Boolean(config.shi_emoji_installed)}
-                  switcherHotkeys={config.key_bindings.switcher_hotkeys}
-                  schemas={config.schemas}
+                  wanxiangAdvanced={config.wanxiang_advanced}
                   userDir={env?.rime_user_dir}
                   availableGrammarModels={env?.available_grammar_models}
                   onFuzzyChange={(newFuzzy) => setConfig({ ...config, fuzzy_pinyin: newFuzzy })}
                   onTogglesChange={(newToggles) => setConfig({ ...config, rime_ice_toggles: newToggles })}
-                  onCustomDictsChange={(newCustomDicts) => setConfig({ ...config, custom_dicts: newCustomDicts })}
-                  onCustomLuaScriptsChange={(newScripts) => setConfig({ ...config, custom_lua_scripts: newScripts })}
-                  onShiEmojiChange={(newShiEmoji) => setConfig({ ...config, shi_emoji: newShiEmoji })}
-                  onSchemasChange={(newSchemas) => setConfig({ ...config, schemas: newSchemas })}
-                  onNavigateToStore={() => setActiveTab('schema_store')}
-                  onRefresh={async () => {
-                    if (env?.rime_user_dir) {
-                      try {
-                        const refreshed = await invoke<UnifiedFullConfig>('get_full_config', { userDir: env.rime_user_dir });
-                        setConfig(refreshed);
-                      } catch (err) {
-                        console.error('Failed to reload config:', err);
-                      }
-                    }
-                  }}
+                  onWanxiangAdvancedChange={(newWxAdv) => setConfig({ ...config, wanxiang_advanced: newWxAdv })}
                 />
               )}
 
@@ -1293,13 +1106,6 @@ export function App() {
                 />
               )}
 
-              {activeTab === 'app_rules' && config && (
-                <AppRulesView
-                  appOptions={config.app_options}
-                  onChange={(newOptions) => setConfig({ ...config, app_options: newOptions })}
-                />
-              )}
-
               {activeTab === 'backups' && (
                 <BackupDiffView
                   snapshots={snapshots}
@@ -1312,34 +1118,60 @@ export function App() {
                   }}
                   restoring={saving}
                   userDir={env?.rime_user_dir}
-                  deployerPath={env?.deployer_path}
-                />
-              )}
-
-              {activeTab === 'schema_store' && (
-                <SchemaStoreView
-                  userDir={env?.rime_user_dir}
-                  showToast={showToast}
-                  onInstalledOrUpdated={async () => {
-                    try {
-                      const nextEnv = await invoke<EnvironmentStatus>('get_environment_status');
-                      setEnv(nextEnv);
-                      if (nextEnv.rime_user_dir) {
-                        const refreshed = await invoke<UnifiedFullConfig>('get_full_config', {
-                          userDir: nextEnv.rime_user_dir,
-                        });
-                        setConfig(refreshed);
-                      }
-                    } catch (err) {
-                      console.error('Failed to reload env/config after schema install:', err);
-                    }
-                  }}
                 />
               )}
             </>
           )}
         </div>
-      </main>
+        </main>
+      </div>
+
+      {/* Windows 11 文件资源管理器风格底部状态栏 */}
+      <footer
+        style={{
+          height: '26px',
+          borderTop: '1px solid var(--border)',
+          backgroundColor: 'var(--bg-secondary)',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          padding: '0 14px',
+          fontSize: '11.5px',
+          color: 'var(--text-muted)',
+          flexShrink: 0,
+        }}
+      >
+        <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+            <span style={{ width: '7px', height: '7px', borderRadius: '50%', backgroundColor: env?.weasel_installed ? 'var(--accent-green)' : 'var(--accent-rose)' }} />
+            <strong style={{ fontWeight: 600, color: 'var(--text-main)' }}>Weasel {env?.weasel_version || '未就绪'}</strong>
+          </span>
+          <span style={{ opacity: 0.35 }}>|</span>
+          <span>主方案: {env?.active_schema_name || '万象拼音'}</span>
+        </div>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+          {env?.rime_user_dir && (
+            <button
+              type="button"
+              onClick={() => invoke('open_in_explorer', { path: env.rime_user_dir }).catch(() => {})}
+              style={{
+                background: 'none',
+                border: 'none',
+                color: 'var(--text-muted)',
+                fontSize: '11.5px',
+                cursor: 'pointer',
+                padding: 0,
+              }}
+              className="mono"
+              title="点击在文件资源管理器中打开"
+            >
+              {env.rime_user_dir}
+            </button>
+          )}
+          <span style={{ opacity: 0.35 }}>|</span>
+          <span>离线模式 · v{packageJson.version}</span>
+        </div>
+      </footer>
 
       {/* 全局重新部署模态防重入遮罩 */}
       {deploying && (

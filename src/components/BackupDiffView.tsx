@@ -1,5 +1,5 @@
-import React, { useState, useMemo, useEffect } from 'react';
-import { BackupSnapshot, DiffItem, RimeSyncConfig, DeployResult } from '../types';
+import React, { useState, useMemo } from 'react';
+import { BackupSnapshot, DiffItem } from '../types';
 import {
   History,
   RotateCcw,
@@ -11,9 +11,7 @@ import {
   FolderOpen,
   Columns,
   List,
-  RefreshCw,
   AlertCircle,
-  Save,
   Download,
   Upload,
   Package,
@@ -189,7 +187,6 @@ export const BackupDiffView: React.FC<BackupDiffViewProps> = ({
   onBundleImported,
   restoring,
   userDir,
-  deployerPath,
 }) => {
   const [selectedSnapshot, setSelectedSnapshot] = useState<string | null>(null);
   const [diffItems, setDiffItems] = useState<DiffItem[]>([]);
@@ -199,12 +196,6 @@ export const BackupDiffView: React.FC<BackupDiffViewProps> = ({
   const [activeFileIndex, setActiveFileIndex] = useState<number>(0);
   // 查看模式：tab (单文件专注标签) 还是 expandAll (全部文件平铺)
   const [viewMode, setViewMode] = useState<'tab' | 'expandAll'>('tab');
-
-  // 同步配置与状态
-  const [syncConfig, setSyncConfig] = useState<RimeSyncConfig>({ installation_id: '', sync_dir: '' });
-  const [syncing, setSyncing] = useState(false);
-  const [savingSync, setSavingSync] = useState(false);
-  const [syncMessage, setSyncMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
   // 配置迁移包 (.zip) 导入/导出状态
   const [exportingBundle, setExportingBundle] = useState(false);
@@ -255,72 +246,6 @@ export const BackupDiffView: React.FC<BackupDiffViewProps> = ({
     }
   };
 
-  useEffect(() => {
-    if (userDir) {
-      invoke<RimeSyncConfig>('get_sync_config', { userDir })
-        .then((cfg) => {
-          if (cfg) {
-            setSyncConfig(cfg);
-          }
-        })
-        .catch((err) => console.error('Failed to load sync config:', err));
-    }
-  }, [userDir]);
-
-  const handleBrowseSyncFolder = async () => {
-    try {
-      const selected = await invoke<string | null>('pick_sync_folder');
-      if (selected) {
-        setSyncConfig((prev) => ({ ...prev, sync_dir: selected }));
-      }
-    } catch (err: any) {
-      alert(`选择文件夹失败: ${err}`);
-    }
-  };
-
-  const handleSaveSyncConfig = async () => {
-    if (!userDir) return;
-    setSavingSync(true);
-    setSyncMessage(null);
-    try {
-      await invoke('save_sync_config', { userDir, config: syncConfig });
-      setSyncMessage({ type: 'success', text: '同步设置已成功保存至 installation.yaml！' });
-      setTimeout(() => setSyncMessage(null), 3500);
-    } catch (err: any) {
-      setSyncMessage({ type: 'error', text: `保存同步配置失败: ${err}` });
-    } finally {
-      setSavingSync(false);
-    }
-  };
-
-  const handleTriggerSync = async () => {
-    if (!userDir) return;
-    setSyncing(true);
-    setSyncMessage(null);
-    try {
-      await invoke('save_sync_config', { userDir, config: syncConfig });
-      const res = await invoke<DeployResult>('trigger_rime_sync', { deployerPath });
-      if (res.success) {
-        setSyncMessage({ type: 'success', text: res.message || '词库与配置同步指令已成功触发！' });
-      } else {
-        setSyncMessage({ type: 'error', text: res.message || '执行同步失败，请检查部署程序路径' });
-      }
-    } catch (err: any) {
-      setSyncMessage({ type: 'error', text: `同步执行失败: ${err}` });
-    } finally {
-      setSyncing(false);
-    }
-  };
-
-  const handleOpenSyncDir = async () => {
-    if (!syncConfig.sync_dir) return;
-    try {
-      await invoke('open_in_explorer', { path: syncConfig.sync_dir });
-    } catch (err: any) {
-      alert(`无法打开同步目录: ${err}`);
-    }
-  };
-
   const handleSelectSnapshot = async (id: string) => {
     setSelectedSnapshot(id);
     setLoadingDiff(true);
@@ -365,26 +290,26 @@ export const BackupDiffView: React.FC<BackupDiffViewProps> = ({
   const activeDiff = parsedDiffs[activeFileIndex] || parsedDiffs[0];
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '22px' }}>
-      {/* 一键导出 / 导入配置迁移包 (.zip) */}
-      <div className="glass-panel" style={{ padding: '24px', borderRadius: '16px' }}>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '16px', paddingBottom: '28px' }}>
+      {/* 2. 低频：离线配置迁移包 (.zip)，通过 order 排在快照审查之后 */}
+      <div className="glass-panel" style={{ order: 2, padding: '20px', borderRadius: '8px' }}>
         <div
           style={{
             display: 'flex',
             justifyContent: 'space-between',
             alignItems: 'center',
-            gap: '14px',
+            gap: '12px',
             flexWrap: 'wrap',
-            marginBottom: '12px',
+            marginBottom: '10px',
           }}
         >
           <div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '10px', fontSize: '18px', fontWeight: 800, color: 'var(--text-main)' }}>
-              <Package size={22} color="#34d399" />
-              <span>一键导出 / 导入配置迁移包 (.zip)</span>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '15px', fontWeight: 700, color: 'var(--text-main)' }}>
+              <Package size={17} color="var(--accent)" />
+              <span>2. 离线配置迁移包（.zip 导出 / 导入）</span>
             </div>
-            <div style={{ fontSize: '13px', color: 'var(--text-muted)', marginTop: '4px', lineHeight: 1.6 }}>
-              换新电脑一键迁移以下 5 项核心配置（导入前会自动备份当前配置快照，安全防丢）：
+            <div style={{ fontSize: '12px', color: 'var(--text-muted)', marginTop: '2px' }}>
+              换机或重装系统时一键打包带走全部本地补丁与短语；导入前会自动备份当前快照。
             </div>
           </div>
 
@@ -489,195 +414,14 @@ export const BackupDiffView: React.FC<BackupDiffViewProps> = ({
         )}
       </div>
 
-      {/* 跨设备词库与配置同步 (Rime Sync) */}
-      <div className="glass-panel" style={{ padding: '24px', borderRadius: '16px' }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px', flexWrap: 'wrap', gap: '14px' }}>
-          <div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '10px', fontSize: '18px', fontWeight: 800, color: 'var(--text-main)' }}>
-              <RefreshCw size={22} color="#38bdf8" />
-              <span>多设备词库与配置同步（Rime Sync）</span>
-            </div>
-            <div style={{ fontSize: '13px', color: 'var(--text-muted)', marginTop: '4px' }}>
-              在 <code className="mono" style={{ color: '#38bdf8' }}>installation.yaml</code> 中配置设备标识与同步目录，实现多台电脑间的词库与词频双向同步。
-            </div>
-          </div>
-
-          <div style={{ display: 'flex', gap: '10px', alignItems: 'center', flexWrap: 'wrap' }}>
-            <button
-              type="button"
-              onClick={handleSaveSyncConfig}
-              disabled={savingSync}
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: '6px',
-                padding: '9px 16px',
-                borderRadius: '8px',
-                backgroundColor: 'var(--bg-tertiary)',
-                border: '1px solid var(--border)',
-                color: 'var(--text-main)',
-                fontSize: '13px',
-                fontWeight: 600,
-                cursor: savingSync ? 'not-allowed' : 'pointer',
-              }}
-            >
-              <Save size={15} /> {savingSync ? '保存中...' : '保存同步设置'}
-            </button>
-
-            <button
-              type="button"
-              onClick={handleTriggerSync}
-              disabled={syncing}
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: '6px',
-                padding: '9px 18px',
-                borderRadius: '8px',
-                backgroundColor: 'rgba(56, 189, 248, 0.2)',
-                border: '1px solid rgba(56, 189, 248, 0.4)',
-                color: '#38bdf8',
-                fontSize: '13px',
-                fontWeight: 700,
-                cursor: syncing ? 'not-allowed' : 'pointer',
-              }}
-            >
-              <RefreshCw size={15} className={syncing ? 'animate-spin' : ''} />
-              {syncing ? '正在同步...' : '立即执行同步 (Sync Now)'}
-            </button>
-          </div>
-        </div>
-
-        {/* 提示消息 */}
-        {syncMessage && (
-          <div
-            style={{
-              padding: '10px 14px',
-              borderRadius: '8px',
-              fontSize: '13px',
-              marginBottom: '16px',
-              backgroundColor: syncMessage.type === 'success' ? 'rgba(16, 185, 129, 0.15)' : 'rgba(239, 68, 68, 0.15)',
-              border: `1px solid ${syncMessage.type === 'success' ? '#10b981' : '#ef4444'}`,
-              color: syncMessage.type === 'success' ? '#10b981' : '#ef4444',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '8px',
-            }}
-          >
-            {syncMessage.type === 'success' ? <CheckCircle2 size={16} /> : <AlertCircle size={16} />}
-            <span>{syncMessage.text}</span>
-          </div>
-        )}
-
-        {/* 表单输入网格 */}
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '16px' }}>
-          {/* installation_id */}
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-            <label style={{ fontSize: '13px', fontWeight: 700, color: 'var(--text-main)', display: 'flex', alignItems: 'center', gap: '6px' }}>
-              <span>设备唯一标识 (installation_id)</span>
-              <span style={{ fontSize: '12px', fontWeight: 'normal', color: 'var(--text-muted)' }}>- 用于区分各台电脑</span>
-            </label>
-            <input
-              type="text"
-              placeholder='如: "PC-Work", "Laptop", "Home"'
-              value={syncConfig.installation_id}
-              onChange={(e) => setSyncConfig({ ...syncConfig, installation_id: e.target.value })}
-              style={{
-                padding: '10px 14px',
-                borderRadius: '8px',
-                backgroundColor: 'var(--bg-elevated)',
-                color: 'var(--text-main)',
-                border: '1px solid var(--border)',
-                fontSize: '13px',
-                fontFamily: 'Consolas, monospace',
-                outline: 'none',
-              }}
-            />
-            <span style={{ fontSize: '12px', color: 'var(--text-muted)' }}>
-              不同电脑应配置不同标识（如办公室电脑设为 <code>PC-Work</code>，家里电脑设为 <code>PC-Home</code>）。
-            </span>
-          </div>
-
-          {/* sync_dir */}
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-            <label style={{ fontSize: '13px', fontWeight: 700, color: 'var(--text-main)', display: 'flex', alignItems: 'center', gap: '6px' }}>
-              <span>同步目标目录 (sync_dir)</span>
-              <span style={{ fontSize: '12px', fontWeight: 'normal', color: 'var(--text-muted)' }}>- 云盘或共享目录</span>
-            </label>
-            <div style={{ display: 'flex', gap: '8px' }}>
-              <input
-                type="text"
-                placeholder='如: "D:\RimeSync" 或坚果云/OneDrive文件夹'
-                value={syncConfig.sync_dir}
-                onChange={(e) => setSyncConfig({ ...syncConfig, sync_dir: e.target.value })}
-                style={{
-                  flex: 1,
-                  padding: '10px 14px',
-                  borderRadius: '8px',
-                  backgroundColor: 'var(--bg-elevated)',
-                  color: 'var(--text-main)',
-                  border: '1px solid var(--border)',
-                  fontSize: '13px',
-                  fontFamily: 'Consolas, monospace',
-                  outline: 'none',
-                }}
-              />
-              <button
-                type="button"
-                onClick={handleBrowseSyncFolder}
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '4px',
-                  padding: '10px 14px',
-                  borderRadius: '8px',
-                  backgroundColor: 'var(--bg-tertiary)',
-                  border: '1px solid var(--border)',
-                  color: '#38bdf8',
-                  fontSize: '13px',
-                  fontWeight: 600,
-                  cursor: 'pointer',
-                  whiteSpace: 'nowrap',
-                }}
-              >
-                <FolderOpen size={15} /> 浏览
-              </button>
-              {syncConfig.sync_dir && (
-                <button
-                  type="button"
-                  onClick={handleOpenSyncDir}
-                  title="在资源管理器中打开同步文件夹"
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '4px',
-                    padding: '10px 12px',
-                    borderRadius: '8px',
-                    backgroundColor: 'var(--bg-tertiary)',
-                    border: '1px solid var(--border)',
-                    color: 'var(--text-main)',
-                    fontSize: '13px',
-                    cursor: 'pointer',
-                    whiteSpace: 'nowrap',
-                  }}
-                >
-                  <Eye size={15} /> 打开
-                </button>
-              )}
-            </div>
-            <span style={{ fontSize: '12px', color: 'var(--text-muted)' }}>
-              可选择坚果云、OneDrive、iCloud Drive 或局域网 NAS 目录。小狼毫同步时将自动在该目录下创建以设备标识命名的词库子目录。
-            </span>
-          </div>
-        </div>
-      </div>
-      <div className="glass-panel" style={{ padding: '24px', borderRadius: '16px' }}>
+      {/* 1. 高频：本地快照备份与差异审查（置顶） */}
+      <div className="glass-panel" style={{ order: 1, padding: '20px', borderRadius: '8px' }}>
         {/* 顶部标题与操作栏 */}
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px', flexWrap: 'wrap', gap: '14px' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px', flexWrap: 'wrap', gap: '12px' }}>
           <div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '10px', fontSize: '18px', fontWeight: 800, color: 'var(--text-main)' }}>
-              <History size={22} color="#f43f5e" />
-              <span>配置备份与差异审查中心（Backup & Diff Restore）</span>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '15px', fontWeight: 700, color: 'var(--text-main)' }}>
+              <History size={17} color="var(--accent)" />
+              <span>1. 本地配置快照与差异审查（Diff & 一键恢复）</span>
             </div>
             <div style={{ fontSize: '13px', color: 'var(--text-muted)', marginTop: '4px' }}>
               支持多文件标签切换、行级差异高亮比对与一键无缝还原。

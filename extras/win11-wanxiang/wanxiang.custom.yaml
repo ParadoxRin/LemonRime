@@ -1,0 +1,90 @@
+# WeaselTune 生成的万象拼音专属定制补丁
+patch:
+  "menu/page_size": 7
+  "translator/spelling_hints": 30
+  "translator/always_show_comments": true
+  # 原生状态重置补丁 (switches)
+  "switches/@1/reset": 0
+  "switches/@2/reset": 0
+  "switches/@3/reset": 0
+  "switches/@4/reset": 0
+  "switches/@5/reset": 0
+  "switches/@6/reset": 2
+  "switches/@7/reset": 0
+  "switches/@8/reset": 1
+  "switches/@9/reset": 0
+  "switches/@10/reset": 0
+  "switches/@11/reset": 0
+  "switches/@12/reset": 0
+
+  # 保留万象方案布局与辅助码规则（支持 /zrm、/flypy、/mspy、/pinyin、/jjf、/zjf 等指令切换）
+  speller/algebra:
+    __patch:
+      - wanxiang_algebra:/base/全拼
+
+  # 拼音运算与模糊音补丁
+  "speller/algebra/+":
+    - "derive/([dtngkhrzcs])o(u|ng)$/$1o/"
+    - "derive/ong$/on/"
+    - "derive/uen$/un/"
+
+  # 翻页与按键绑定 (WeaselTune 完整覆写并关闭 import_preset，彻底清除默认 -/= 等未勾选翻页键)
+  "key_binder/import_preset": ~
+  "key_binder/bindings":
+    - { when: "composing", accept: "Control+k", toggle: "xxxxx" }
+    - { when: "composing", accept: "KP_0", send: 0 }
+    - { when: "composing", accept: "KP_1", send: 1 }
+    - { when: "composing", accept: "KP_2", send: 2 }
+    - { when: "composing", accept: "KP_3", send: 3 }
+    - { when: "composing", accept: "KP_4", send: 4 }
+    - { when: "composing", accept: "KP_5", send: 5 }
+    - { when: "composing", accept: "KP_6", send: 6 }
+    - { when: "composing", accept: "KP_7", send: 7 }
+    - { when: "composing", accept: "KP_8", send: 8 }
+    - { when: "composing", accept: "KP_9", send: 9 }
+    - { when: "composing", accept: "KP_Decimal", send: "period" }
+    - { when: "composing", accept: "KP_Multiply", send: "asterisk" }
+    - { when: "composing", accept: "KP_Add", send: "plus" }
+    - { when: "composing", accept: "KP_Subtract", send: "minus" }
+    - { when: "composing", accept: "KP_Divide", send: "slash" }
+    - { when: "composing", accept: "KP_Enter", send: "Return" }
+    - { when: "always", accept: "Control+Shift+3", toggle: "ascii_punct" }
+    - { when: "always", accept: "Control+Shift+numbersign", toggle: "ascii_punct" }
+    - { when: "always", accept: "Control+Shift+4", toggle: "s2t" }
+    - { when: "always", accept: "Control+Shift+dollar", toggle: "s2t" }
+    - { when: "composing", accept: "Alt+Left", send: "Shift+Left" }
+    - { when: "composing", accept: "Alt+Right", send: "Shift+Right" }
+    - { when: "composing", accept: "Control+w", send: "Control+BackSpace" }
+    - { when: "has_menu", accept: "Control+e", toggle: "english_chinese" }
+    - { when: "has_menu", accept: "Control+a", toggle: "tone_hint" }
+    - { when: "has_menu", accept: "Control+s", toggle: "tone_display" }
+    - { when: "has_menu", accept: "Control+t", toggle: "super_tips" }
+    - { when: "has_menu", accept: "Control+g", toggle: "charset_filter" }
+    - { when: "composing", accept: "Control+g", toggle: "charset_filter" }
+    - { when: "always", accept: "Shift+space", select: ".next" }
+    - { when: "has_menu", accept: "Tab", send: "Control+Right" }
+    - { when: "composing", accept: "Tab", send: "Control+Right" }
+  "translator/enable_user_dict": true
+
+  # 无启用的外挂自定义词库
+  "translator/packs": []
+
+  # Octagram 上下文语言模型补丁 (对齐万象官方调优参数)
+  "grammar/language": "wanxiang-lts-zh-hans"
+  "grammar/collocation_max_length": 6
+  "grammar/collocation_min_length": 2
+  "grammar/collocation_penalty": -14
+  "grammar/non_collocation_penalty": -6
+  "grammar/weak_collocation_penalty": -100
+  "grammar/rear_penalty": -18
+  "translator/contextual_suggestions": false
+  "translator/max_homophones": 8
+
+  # 万象高级模块定制参数
+  "key_binder/shijian_keys": []
+  "recognizer/patterns/calculator": ""
+  "recognizer/patterns/number": ""
+  "recognizer/patterns/unicode": ""
+  "wanxiang_reverse/prefix": ""
+  "recognizer/patterns/wanxiang_reverse": ""
+  "paired_symbols/trigger": ""

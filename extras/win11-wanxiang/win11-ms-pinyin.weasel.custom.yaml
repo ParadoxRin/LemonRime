@@ -1,0 +1,97 @@
+# Windows 11 原生微软拼音风格外观补丁 (Weasel 0.18+ 像素级还原版)
+# 用法：将本文件重命名为 weasel.custom.yaml 放入 %APPDATA%\Rime\ 并重新部署
+patch:
+  # 基础布局（对齐 Windows 11 原生微软拼音）
+  "style/horizontal": true
+  "style/inline_preedit": true
+  "style/preedit_type": "composition"
+  "style/color_scheme": "win11_ms_pinyin_light"
+  "style/color_scheme_dark": "win11_ms_pinyin_dark"
+
+  # 字体与渲染（Win11 微软拼音同款尺寸 + DirectWrite 灰度抗锯齿，深色底无彩边）
+  "style/font_face": "Microsoft YaHei UI, Segoe UI Variable Text, Segoe UI Symbol, HarmonyOS Sans SC, Segoe UI Emoji"
+  "style/label_font_face": "Segoe UI Variable Text, Microsoft YaHei UI"
+  "style/comment_font_face": "Microsoft YaHei UI, Segoe UI Variable Text"
+  "style/font_point": 11
+  "style/label_font_point": 10
+  "style/comment_font_point": 10
+  "style/antialias_mode": "grayscale"
+
+  # 无点序号 + Win11 短粗蓝色强调条
+  "style/label_format": "%s"
+  "style/mark_text": "❙"
+
+  # 交互行为
+  "style/hover_type": "semi_hilite"
+  "style/paging_on_scroll": true
+  "style/display_tray_icon": false
+  "style/ascii_tip_follow_cursor": false
+  "show_notifications": true
+  "show_notifications_time": 1200
+  "global_ascii": true
+
+  # 同心 R 角几何：R_outer(8) = R_inner(4) + 均匀间隙(4px)
+  "style/layout/align_type": "center"
+  "style/layout/corner_radius": 8
+  "style/layout/round_corner": 4
+  "style/layout/hilited_corner_radius": 4
+  "style/layout/border_width": 1
+  "style/layout/border": 1
+  "style/layout/margin_x": 14
+  "style/layout/margin_y": 8
+  "style/layout/spacing": 6
+  "style/layout/candidate_spacing": 22
+  "style/layout/hilite_spacing": 4
+  "style/layout/hilite_padding": 4
+  "style/layout/hilite_padding_x": 10
+  "style/layout/hilite_padding_y": 4
+  "style/layout/shadow_radius": 6
+  "style/layout/shadow_offset_x": 0
+  "style/layout/shadow_offset_y": 4
+
+  # 兼容顶层别名
+  "style/corner_radius": 8
+  "style/hilited_corner_radius": 4
+  "style/border_width": 1
+  "style/margin_x": 14
+  "style/margin_y": 8
+  "style/spacing": 6
+  "style/candidate_spacing": 22
+  "style/shadow_radius": 6
+
+  # Windows 11 微软拼音明/暗双配色（ABGR 格式 0xAABBGGRR）
+  "preset_color_schemes/win11_ms_pinyin_light/name": "Win11 微软拼音 · 浅色"
+  "preset_color_schemes/win11_ms_pinyin_light/author": "Windows 11 Fluent"
+  "preset_color_schemes/win11_ms_pinyin_light/back_color": 0xf9f9f9
+  "preset_color_schemes/win11_ms_pinyin_light/border_color": 0xdcdcdc
+  "preset_color_schemes/win11_ms_pinyin_light/text_color": 0x1b1b1b
+  "preset_color_schemes/win11_ms_pinyin_light/candidate_text_color": 0x1b1b1b
+  "preset_color_schemes/win11_ms_pinyin_light/label_color": 0x333333
+  "preset_color_schemes/win11_ms_pinyin_light/comment_text_color": 0x737373
+  "preset_color_schemes/win11_ms_pinyin_light/hilited_text_color": 0x1b1b1b
+  "preset_color_schemes/win11_ms_pinyin_light/hilited_back_color": 0xeaeaea
+  "preset_color_schemes/win11_ms_pinyin_light/hilited_candidate_text_color": 0x1b1b1b
+  "preset_color_schemes/win11_ms_pinyin_light/hilited_candidate_back_color": 0xeaeaea
+  "preset_color_schemes/win11_ms_pinyin_light/hilited_label_color": 0x1b1b1b
+  "preset_color_schemes/win11_ms_pinyin_light/hilited_comment_text_color": 0x5c5c5c
+  "preset_color_schemes/win11_ms_pinyin_light/hilited_mark_color": 0xc06700
+  "preset_color_schemes/win11_ms_pinyin_light/shadow_color": 0x22000000
+
+  "preset_color_schemes/win11_ms_pinyin_dark/name": "Win11 微软拼音 · 深色"
+  "preset_color_schemes/win11_ms_pinyin_dark/author": "Windows 11 Fluent"
+  "preset_color_schemes/win11_ms_pinyin_dark/back_color": 0x262626
+  "preset_color_schemes/win11_ms_pinyin_dark/border_color": 0x3f3f3f
+  "preset_color_schemes/win11_ms_pinyin_dark/text_color": 0xf0f0f0
+  "preset_color_schemes/win11_ms_pinyin_dark/candidate_text_color": 0xf0f0f0
+  "preset_color_schemes/win11_ms_pinyin_dark/label_color": 0xe6e6e6
+  "preset_color_schemes/win11_ms_pinyin_dark/comment_text_color": 0x969696
+  "preset_color_schemes/win11_ms_pinyin_dark/hilited_text_color": 0xffffff
+  "preset_color_schemes/win11_ms_pinyin_dark/hilited_back_color": 0x3e3e3e
+  "preset_color_schemes/win11_ms_pinyin_dark/hilited_candidate_text_color": 0xffffff
+  "preset_color_schemes/win11_ms_pinyin_dark/hilited_candidate_back_color": 0x3e3e3e
+  "preset_color_schemes/win11_ms_pinyin_dark/hilited_label_color": 0xffffff
+  "preset_color_schemes/win11_ms_pinyin_dark/hilited_comment_text_color": 0xcfcfcf
+  "preset_color_schemes/win11_ms_pinyin_dark/hilited_mark_color": 0xffcd60
+  "preset_color_schemes/win11_ms_pinyin_dark/shadow_color": 0x45000000
+
+  # 已关闭所有分程序自动切英文规则（完全由万象中英混输与手动切换掌控）

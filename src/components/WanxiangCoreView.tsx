@@ -1,0 +1,360 @@
+import React, { useState, useEffect } from 'react';
+import { invoke } from '@tauri-apps/api/core';
+import {
+  FuzzyPinyinConfig,
+  RimeIceToggles,
+  WanxiangAdvancedConfig,
+  SchemaDictMountsInfo,
+  GrammarModelItem,
+} from '../types';
+import { WanxiangQuickCmdsCard } from './WanxiangQuickCmdsCard';
+import { WanxiangAdvancedCard } from './WanxiangAdvancedCard';
+import { Cpu, SlidersHorizontal, Database, Sparkles, FolderOpen } from 'lucide-react';
+
+interface WanxiangCoreViewProps {
+  fuzzy: FuzzyPinyinConfig;
+  toggles: RimeIceToggles;
+  wanxiangAdvanced?: WanxiangAdvancedConfig;
+  userDir?: string;
+  availableGrammarModels?: GrammarModelItem[];
+  onFuzzyChange: (fuzzy: FuzzyPinyinConfig) => void;
+  onTogglesChange: (toggles: RimeIceToggles) => void;
+  onWanxiangAdvancedChange: (next: WanxiangAdvancedConfig) => void;
+}
+
+export const WanxiangCoreView: React.FC<WanxiangCoreViewProps> = ({
+  fuzzy,
+  toggles,
+  wanxiangAdvanced = {},
+  userDir,
+  availableGrammarModels = [],
+  onFuzzyChange,
+  onTogglesChange,
+  onWanxiangAdvancedChange,
+}) => {
+  const [mountsInfo, setMountsInfo] = useState<SchemaDictMountsInfo | null>(null);
+  const [togglingTable, setTogglingTable] = useState<string | null>(null);
+
+  const loadMounts = async () => {
+    if (!userDir) return;
+    try {
+      const info = await invoke<SchemaDictMountsInfo>('get_schema_dict_mounts', {
+        userDir,
+        schemaId: 'wanxiang',
+      });
+      setMountsInfo(info);
+    } catch (e) {
+      console.warn('加载万象词库挂载清单失败:', e);
+    }
+  };
+
+  useEffect(() => {
+    loadMounts();
+  }, [userDir]);
+
+  const handleToggleTable = async (tableName: string, nextEnabled: boolean) => {
+    if (!userDir || togglingTable) return;
+    setTogglingTable(tableName);
+    try {
+      await invoke('toggle_schema_dict_mount', {
+        userDir,
+        schemaId: 'wanxiang',
+        tableName,
+        enabled: nextEnabled,
+      });
+      await loadMounts();
+    } catch (e) {
+      console.error('切换词库挂载失败:', e);
+    } finally {
+      setTogglingTable(null);
+    }
+  };
+
+  const updateToggles = (patch: Partial<RimeIceToggles>) => onTogglesChange({ ...toggles, ...patch });
+  const updateFuzzy = (patch: Partial<FuzzyPinyinConfig>) => onFuzzyChange({ ...fuzzy, ...patch });
+
+  const switchItems: Array<{ key: keyof RimeIceToggles; title: string; desc: string }> = [
+    { key: 'enable_user_dict', title: '动态自动调频', desc: '根据个人常用词自动提升候选顺位（推荐开启）' },
+    { key: 'abbrev', title: '公共简码加速', desc: '常用词与短语支持更短的简码输入' },
+    { key: 'charset_filter', title: '全字集检索', desc: '开启检索生僻大字集；关闭仅保留 8105 通用规范字' },
+    { key: 'emoji', title: 'Emoji 表情候选', desc: '输入中文词时在候选中附带对应 Emoji' },
+    { key: 'chinese_english', title: '英译中注释', desc: '输入英文单词时在候选旁显示中文释义' },
+    { key: 'spelling_hints', title: '候选声调注释', desc: '在汉字候选词旁显示带声调的拼音注释' },
+    { key: 'tone_display', title: '编码区声调显示', desc: '输入拼音时在编码区实时显示声调符号' },
+    { key: 'super_tips', title: '超级实时提示', desc: '在候选旁展示错音纠正、符号与辅助提示' },
+    { key: 'traditionalization', title: '默认输出繁体', desc: '关闭输出简体中文，开启默认输出繁体中文' },
+    { key: 'search_single_char', title: '单字优先', desc: '关闭为词组优先（推荐），开启为单字排前' },
+    { key: 'full_shape', title: '默认全角字符', desc: '关闭为半角（推荐），开启为全角数字与字母' },
+    { key: 'ascii_punct', title: '默认英文标点', desc: '关闭为中文标点，开启为直接输出英文标点' },
+  ];
+
+  const fuzzyItems: Array<{ key: keyof FuzzyPinyinConfig; label: string }> = [
+    { key: 'z_zh', label: 'z ↔ zh' },
+    { key: 'c_ch', label: 'c ↔ ch' },
+    { key: 's_sh', label: 's ↔ sh' },
+    { key: 'l_n', label: 'l ↔ n' },
+    { key: 'f_h', label: 'f ↔ h' },
+    { key: 'l_r', label: 'l ↔ r' },
+    { key: 'an_ang', label: 'an ↔ ang' },
+    { key: 'en_eng', label: 'en ↔ eng' },
+    { key: 'in_ing', label: 'in ↔ ing' },
+    { key: 'ian_iang', label: 'ian ↔ iang' },
+    { key: 'uan_uang', label: 'uan ↔ uang' },
+    { key: 'common_typos', label: '常见拼写容错' },
+  ];
+
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '16px', paddingBottom: '28px' }}>
+      {/* 1. 核心智能：Octagram 语言模型 + 上屏预测 */}
+      <div className="glass-panel" style={{ padding: '20px', borderRadius: '8px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '4px' }}>
+          <Cpu size={17} color="var(--accent)" />
+          <span style={{ fontSize: '15px', fontWeight: 700, color: 'var(--text-main)' }}>
+            1. 语言模型与上屏预测
+          </span>
+        </div>
+        <div style={{ fontSize: '12px', color: 'var(--text-muted)', marginBottom: '14px' }}>
+          本地 `.gram` 语法模型负责长句整句组词与同音纠错；`user_predict` 负责上屏后的上下文联想。
+        </div>
+
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+          {/* Octagram 模型 */}
+          <div style={{ padding: '12px 14px', borderRadius: '6px', backgroundColor: 'var(--bg-tertiary)', border: toggles.enable_grammar ? '1px solid var(--accent)' : '1px solid var(--border)' }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px', flexWrap: 'wrap' }}>
+              <div>
+                <div style={{ fontSize: '13.5px', fontWeight: 600, color: 'var(--text-main)' }}>
+                  Octagram 上下文语言模型（.gram）
+                </div>
+                <div style={{ fontSize: '11.5px', color: 'var(--text-dim)', marginTop: '2px' }}>
+                  {availableGrammarModels.length > 0
+                    ? `已检测到本地模型：${availableGrammarModels.map((m) => `${m.filename} (${m.size_formatted})`).join(' / ')}`
+                    : '未检测到本地 .gram 文件'}
+                </div>
+              </div>
+              <label className="toggle-switch">
+                <input
+                  type="checkbox"
+                  checked={Boolean(toggles.enable_grammar)}
+                  onChange={(e) => updateToggles({ enable_grammar: e.target.checked })}
+                />
+                <span className="slider"></span>
+              </label>
+            </div>
+
+            {toggles.enable_grammar && (
+              <div style={{ marginTop: '12px', paddingTop: '10px', borderTop: '1px solid var(--border)', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '10px' }}>
+                <div>
+                  <div style={{ fontSize: '11px', color: 'var(--text-dim)', marginBottom: '4px' }}>语言模型文件</div>
+                  <select
+                    value={toggles.grammar_model || availableGrammarModels[0]?.name || 'wanxiang-lts-zh-hans'}
+                    onChange={(e) => updateToggles({ grammar_model: e.target.value })}
+                    style={{ width: '100%', padding: '6px 8px', fontSize: '12px' }}
+                  >
+                    {availableGrammarModels.map((m) => (
+                      <option key={m.name} value={m.name}>{m.filename}</option>
+                    ))}
+                    {availableGrammarModels.length === 0 && (
+                      <option value="wanxiang-lts-zh-hans">wanxiang-lts-zh-hans.gram</option>
+                    )}
+                  </select>
+                </div>
+                <div>
+                  <div style={{ fontSize: '11px', color: 'var(--text-dim)', marginBottom: '4px' }}>最大搭配字长（官方推荐 6）</div>
+                  <input
+                    type="number"
+                    min={2}
+                    max={10}
+                    value={toggles.grammar_collocation_max_length ?? 6}
+                    onChange={(e) => updateToggles({ grammar_collocation_max_length: parseInt(e.target.value, 10) || 6 })}
+                    style={{ width: '100%', padding: '6px 8px', fontSize: '12px' }}
+                  />
+                </div>
+                <div>
+                  <div style={{ fontSize: '11px', color: 'var(--text-dim)', marginBottom: '4px' }}>最小搭配字长（万象推荐 2）</div>
+                  <input
+                    type="number"
+                    min={1}
+                    max={6}
+                    value={toggles.grammar_collocation_min_length ?? 2}
+                    onChange={(e) => updateToggles({ grammar_collocation_min_length: parseInt(e.target.value, 10) || 2 })}
+                    style={{ width: '100%', padding: '6px 8px', fontSize: '12px' }}
+                  />
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* 上屏联想预测 */}
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px', padding: '12px 14px', borderRadius: '6px', backgroundColor: 'var(--bg-tertiary)', border: '1px solid var(--border)' }}>
+            <div>
+              <div style={{ fontSize: '13.5px', fontWeight: 600, color: 'var(--text-main)' }}>上屏联想与上下文预测（user_predict）</div>
+              <div style={{ fontSize: '11.5px', color: 'var(--text-dim)', marginTop: '2px' }}>控制打完一个词后是否进行上下文调频或自动弹出下一词预测</div>
+            </div>
+            <select
+              value={toggles.user_predict_mode ?? 0}
+              onChange={(e) => updateToggles({ user_predict_mode: parseInt(e.target.value, 10) || 0 })}
+              style={{ padding: '6px 10px', fontSize: '12px', fontWeight: 600, flexShrink: 0 }}
+            >
+              <option value={0}>关闭预测</option>
+              <option value={1}>上下文调频</option>
+              <option value={2}>弹出预测</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      {/* 2. 万象常用输入开关 */}
+      <div className="glass-panel" style={{ padding: '20px', borderRadius: '8px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '12px' }}>
+          <SlidersHorizontal size={17} color="var(--accent)" />
+          <span style={{ fontSize: '15px', fontWeight: 700, color: 'var(--text-main)' }}>
+            2. 常用输入开关
+          </span>
+        </div>
+
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '10px' }}>
+          {switchItems.map((sw) => {
+            const checked = Boolean(toggles[sw.key]);
+            return (
+              <div
+                key={sw.key}
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: '10px',
+                  padding: '10px 12px',
+                  borderRadius: '6px',
+                  backgroundColor: 'var(--bg-tertiary)',
+                  border: checked ? '1px solid var(--border-accent)' : '1px solid var(--border)',
+                }}
+              >
+                <div>
+                  <div style={{ fontSize: '13px', fontWeight: 600, color: 'var(--text-main)' }}>{sw.title}</div>
+                  <div style={{ fontSize: '11.5px', color: 'var(--text-dim)', marginTop: '2px' }}>{sw.desc}</div>
+                </div>
+                <label className="toggle-switch">
+                  <input
+                    type="checkbox"
+                    checked={checked}
+                    onChange={(e) => updateToggles({ [sw.key]: e.target.checked } as Partial<RimeIceToggles>)}
+                  />
+                  <span className="slider"></span>
+                </label>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* 3. 万象官方词库挂载 */}
+      <div className="glass-panel" style={{ padding: '20px', borderRadius: '8px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '10px', marginBottom: '4px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+            <Database size={17} color="var(--accent)" />
+            <span style={{ fontSize: '15px', fontWeight: 700, color: 'var(--text-main)' }}>
+              3. 万象官方词库挂载（wanxiang.dict.yaml）
+            </span>
+          </div>
+          {userDir && (
+            <button
+              type="button"
+              className="win11-btn"
+              onClick={() => invoke('open_in_explorer', { path: `${userDir}\\dicts` }).catch(() => {})}
+            >
+              <FolderOpen size={13} /> 打开 dicts 文件夹
+            </button>
+          )}
+        </div>
+        <div style={{ fontSize: '12px', color: 'var(--text-muted)', marginBottom: '12px' }}>
+          勾选启停子词库，保存并部署后生效。
+        </div>
+
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '8px' }}>
+          {(mountsInfo?.mounted_tables || []).map((t) => (
+            <label
+              key={t.name}
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: '10px',
+                padding: '9px 12px',
+                borderRadius: '6px',
+                backgroundColor: t.enabled ? 'var(--accent-glow)' : 'var(--bg-tertiary)',
+                border: t.enabled ? '1px solid var(--border-accent)' : '1px solid var(--border)',
+                opacity: t.enabled ? 1 : 0.72,
+                cursor: togglingTable === t.name ? 'wait' : 'pointer',
+              }}
+            >
+              <input
+                type="checkbox"
+                disabled={togglingTable === t.name}
+                checked={t.enabled}
+                onChange={(e) => handleToggleTable(t.name, e.target.checked)}
+                style={{ width: '15px', height: '15px', flexShrink: 0, cursor: 'pointer' }}
+              />
+              <div style={{ minWidth: 0, flex: 1 }}>
+                <div style={{ fontSize: '13px', fontWeight: 600, color: 'var(--text-main)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                  {t.description || t.name}
+                </div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginTop: '2px' }}>
+                  <span className="mono" style={{ fontSize: '11px', color: 'var(--text-dim)' }}>{t.name}</span>
+                  <span style={{ fontSize: '11px', color: 'var(--text-dim)' }}>
+                    · {t.size_kb >= 1024 ? `${(t.size_kb / 1024).toFixed(1)} MB` : `${Math.round(t.size_kb)} KB`}
+                  </span>
+                </div>
+              </div>
+            </label>
+          ))}
+        </div>
+      </div>
+
+      {/* 4. 拼音模糊音 */}
+      <details className="glass-panel" style={{ padding: '16px 20px', borderRadius: '8px' }}>
+        <summary style={{ cursor: 'pointer', fontSize: '14px', fontWeight: 700, color: 'var(--text-main)', userSelect: 'none' }}>
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', verticalAlign: 'middle' }}>
+            <Sparkles size={15} color="var(--accent)" />
+            <span>4. 拼音模糊音设置</span>
+          </span>
+        </summary>
+        <div style={{ marginTop: '12px', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: '8px' }}>
+          {fuzzyItems.map((fi) => (
+            <label
+              key={fi.key}
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: '8px',
+                padding: '8px 10px',
+                borderRadius: '6px',
+                backgroundColor: 'var(--bg-tertiary)',
+                border: '1px solid var(--border)',
+                fontSize: '12.5px',
+                color: 'var(--text-main)',
+                cursor: 'pointer',
+              }}
+            >
+              <input
+                type="checkbox"
+                checked={Boolean(fuzzy[fi.key])}
+                onChange={(e) => updateFuzzy({ [fi.key]: e.target.checked } as Partial<FuzzyPinyinConfig>)}
+              />
+              <span>{fi.label}</span>
+            </label>
+          ))}
+        </div>
+      </details>
+
+      {/* 5. 低频：快捷指令触发键与万象高级模块（默认收起） */}
+      <details className="glass-panel" style={{ padding: '16px 20px', borderRadius: '8px' }}>
+        <summary style={{ cursor: 'pointer', fontSize: '14px', fontWeight: 700, color: 'var(--text-main)', userSelect: 'none' }}>
+          5. 快捷指令开关与万象高级模块
+        </summary>
+        <div style={{ marginTop: '14px', display: 'flex', flexDirection: 'column', gap: '14px' }}>
+          <WanxiangQuickCmdsCard value={wanxiangAdvanced} onChange={onWanxiangAdvancedChange} />
+          <WanxiangAdvancedCard value={wanxiangAdvanced} onChange={onWanxiangAdvancedChange} />
+        </div>
+      </details>
+    </div>
+  );
+};

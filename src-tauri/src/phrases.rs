@@ -110,12 +110,40 @@ pub fn parse_phrase_content(content: &str) -> (Vec<CustomPhraseItem>, Vec<String
     (items, header_comments)
 }
 
+/// 解析 Rime .dict.yaml 词典正文（跳过 `...` 之前的 YAML 头部）
+pub fn parse_dict_yaml_phrases(content: &str) -> (Vec<CustomPhraseItem>, Vec<String>) {
+    let mut in_body = false;
+    let mut body_lines = Vec::new();
+    for line in content.lines() {
+        if !in_body {
+            if line.trim() == "..." {
+                in_body = true;
+            }
+            continue;
+        }
+        body_lines.push(line);
+    }
+    if in_body {
+        parse_phrase_content(&body_lines.join("\n"))
+    } else {
+        parse_phrase_content(content)
+    }
+}
+
 /// 统计某个短语文件内的有效词条数量
 pub fn count_phrase_file_lines(path: &Path) -> usize {
     if !path.exists() {
         return 0;
     }
     if let Ok(content) = fs::read_to_string(path) {
+        let is_yaml_dict = path
+            .file_name()
+            .and_then(|n| n.to_str())
+            .map(|n| n.ends_with(".dict.yaml"))
+            .unwrap_or(false);
+        if is_yaml_dict {
+            return parse_dict_yaml_phrases(&content).0.len();
+        }
         content
             .lines()
             .filter(|l| {
@@ -135,14 +163,24 @@ pub fn list_phrase_files_info(user_dir: &str, active_schema_id: &str) -> Vec<Phr
 
     let double_path = u_path.join("custom_phrase_double.txt");
     let single_path = u_path.join("custom_phrase.txt");
+    let wx_dict_path = u_path.join("custom_phrase.dict.yaml");
+    let use_wx_fallback = has_wanxiang_schema(user_dir) && !single_path.exists() && wx_dict_path.exists();
 
     vec![
         PhraseFileInfo {
             file_name: "custom_phrase.txt".to_string(),
-            exists: single_path.exists(),
-            phrase_count: count_phrase_file_lines(&single_path),
+            exists: single_path.exists() || use_wx_fallback,
+            phrase_count: if use_wx_fallback {
+                count_phrase_file_lines(&wx_dict_path)
+            } else {
+                count_phrase_file_lines(&single_path)
+            },
             is_recommended: recommended == "custom_phrase.txt",
-            description: "全拼自定义短语（适用于雾凇全拼、白霜全拼、薄荷全拼等全拼输入方案）".to_string(),
+            description: if has_wanxiang_schema(user_dir) {
+                "全拼自定义短语（万象方案会自动双向同步 custom_phrase.dict.yaml）".to_string()
+            } else {
+                "全拼自定义短语（适用于雾凇全拼、白霜全拼、薄荷全拼等全拼输入方案）".to_string()
+            },
         },
         PhraseFileInfo {
             file_name: "custom_phrase_double.txt".to_string(),
@@ -170,8 +208,19 @@ pub fn read_custom_phrases(
         get_recommended_phrase_file(user_dir, active_schema_id.unwrap_or(""))
     };
 
-    let p = Path::new(user_dir).join(&file_name);
+    let u_path = Path::new(user_dir);
+    let p = u_path.join(&file_name);
     if !p.exists() {
+        // 万象拼音回退读取 custom_phrase.dict.yaml，避免显示 0 条或保存时丢失原有短语
+        if file_name == "custom_phrase.txt" && has_wanxiang_schema(user_dir) {
+            let wx_dict = u_path.join("custom_phrase.dict.yaml");
+            if wx_dict.exists() {
+                if let Ok(content) = fs::read_to_string(&wx_dict) {
+                    let (items, comments) = parse_dict_yaml_phrases(&content);
+                    return (items, comments, file_name);
+                }
+            }
+        }
         return (Vec::new(), Vec::new(), file_name);
     }
 

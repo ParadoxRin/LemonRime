@@ -70,8 +70,34 @@ export interface WeaselStyleConfig {
   inline_preedit: boolean;
   display_tray_icon?: boolean;
   show_notifications?: boolean;
+  show_notifications_time?: number;
   global_ascii?: boolean;
   shadow_radius?: number;
+  antialias_mode?: string;
+  label_format?: string;
+  mark_text?: string;
+  hover_type?: string;
+  paging_on_scroll?: boolean;
+  ascii_tip_follow_cursor?: boolean;
+  candidate_abbreviate_length?: number;
+  click_to_capture?: boolean;
+  fullscreen?: boolean;
+  preedit_type?: string;
+  vertical_text?: boolean;
+  vertical_text_left_to_right?: boolean;
+  vertical_text_with_wrap?: boolean;
+  vertical_auto_reverse?: boolean;
+  align_type?: string;
+  min_width?: number;
+  max_width?: number;
+  min_height?: number;
+  max_height?: number;
+  hilite_spacing?: number;
+  hilite_padding?: number;
+  shadow_offset_x?: number;
+  shadow_offset_y?: number;
+  linespacing?: number;
+  baseline?: number;
 }
 
 export interface AppOptionItem {
@@ -97,6 +123,10 @@ export interface KeyBindingsConfig {
   control_r: string;
   good_old_caps_lock?: boolean;
   switcher_hotkeys?: string[]; // 方案选单切换快捷键, 如 ["Control+grave", "F4"]
+  alternative_select_keys?: string; // 自定义选词键, 如 "1234567890" 或 "ASDFGHJKL"
+  switcher_fold_options?: boolean; // 状态面板是否折叠显示开关
+  switcher_abbreviate_options?: boolean; // 折叠时是否缩写开关名称
+  speller_delimiter?: string; // 编码分隔符, 默认 " '"
 }
 
 export interface FuzzyPinyinConfig {
@@ -149,6 +179,7 @@ export interface RimeIceToggles {
   super_tips?: boolean;      // 超级实时数据提示区 (万象)
   charset_filter?: boolean;  // 字符集过滤 (万象: 8105通规 / 全字表)
   abbrev?: boolean;          // 公共简码加速匹配 (万象)
+  user_predict_mode?: number;// 万象联想预测模式 (0: 关闭预测, 1: 上下文调频, 2: 弹出预测)
   // Octagram 语言模型
   enable_grammar?: boolean;  // 上下文语言模型开关
   grammar_model?: string;    // 模型标识名 (如 wanxiang-lts-zh-hans)
@@ -248,6 +279,34 @@ export interface ShiEmojiConfig {
   adult: boolean;
 }
 
+export interface WanxiangAdvancedConfig {
+  user_predict_max_candidates?: number;
+  user_predict_max_predictions?: number;
+  user_predict_context_timeout?: number;
+  user_predict_max_context_length?: number;
+  user_predict_enable_fallback_reorder?: boolean;
+  abbrev_insert_position?: number;
+  abbrev_max_candidates?: number;
+  date_formats?: string[];
+  time_formats?: string[];
+  datetime_formats?: string[];
+  english_date_formats?: string[];
+  cmd_shijian_enabled?: boolean;
+  cmd_shijian_keys?: string;
+  cmd_calculator_enabled?: boolean;
+  cmd_calculator_prefix?: string;
+  cmd_number_enabled?: boolean;
+  cmd_number_prefix?: string;
+  cmd_unicode_enabled?: boolean;
+  cmd_unicode_prefix?: string;
+  cmd_reverse_enabled?: boolean;
+  cmd_reverse_prefix?: string;
+  cmd_symbols_prefix_sym?: string;
+  cmd_symbols_prefix_emoji?: string;
+  cmd_paired_trigger?: string;
+  module_overrides?: Record<string, string>;
+}
+
 export interface UnifiedFullConfig {
   style: WeaselStyleConfig;
   preset_schemes: ColorSchemeItem[];
@@ -262,6 +321,7 @@ export interface UnifiedFullConfig {
   custom_lua_scripts?: CustomLuaScriptItem[];
   shi_emoji?: ShiEmojiConfig;
   shi_emoji_installed?: boolean;
+  wanxiang_advanced?: WanxiangAdvancedConfig;
 }
 
 export interface CustomPhraseItem {

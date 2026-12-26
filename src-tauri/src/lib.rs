@@ -23,6 +23,33 @@ fn get_system_applications() -> Vec<detector::SystemAppItem> {
 }
 
 #[tauri::command]
+fn set_window_theme(window: tauri::WebviewWindow, mode: String) {
+    let target = match mode.as_str() {
+        "dark" => Some(tauri::Theme::Dark),
+        "light" => Some(tauri::Theme::Light),
+        _ => None, // None = 自动跟随 Windows 系统深/浅色标题栏与窗口主题
+    };
+    let _ = window.set_theme(target);
+}
+
+#[tauri::command]
+fn get_system_theme() -> String {
+    #[cfg(target_os = "windows")]
+    {
+        use winreg::enums::HKEY_CURRENT_USER;
+        use winreg::RegKey;
+        if let Ok(hkcu) = RegKey::predef(HKEY_CURRENT_USER)
+            .open_subkey("Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize")
+        {
+            if let Ok(val) = hkcu.get_value::<u32, _>("AppsUseLightTheme") {
+                return if val == 0 { "dark".to_string() } else { "light".to_string() };
+            }
+        }
+    }
+    "light".to_string()
+}
+
+#[tauri::command]
 fn get_environment_status() -> EnvironmentStatus {
     inspect_environment()
 }
@@ -570,6 +597,7 @@ pub fn run() {
         .setup(|app| {
             updater::cleanup_old_update_artifacts();
             if let Some(window) = app.get_webview_window("main") {
+                let _ = window.set_theme(None);
                 if let Some(icon) = app.default_window_icon() {
                     let _ = window.set_icon(icon.clone());
                 }
@@ -577,6 +605,8 @@ pub fn run() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            set_window_theme,
+            get_system_theme,
             get_environment_status,
             get_system_applications,
             get_full_config,
@@ -2234,6 +2264,151 @@ GPT模型\tgpt mo xing\t100
             "全新基础版应以官方 speller/algebra.__patch 映射格式写入 wanxiang_algebra 规则: {}",
             saved_base
         );
+
+        let _ = std::fs::remove_dir_all(&temp_dir);
+    }
+
+    #[test]
+    fn test_wanxiang_full_roundtrip_and_page_size_sync() {
+        let temp_dir = std::env::temp_dir().join(format!(
+            "weaseltune_test_wx_roundtrip_{}",
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        let _ = std::fs::remove_dir_all(&temp_dir);
+        std::fs::create_dir_all(&temp_dir).unwrap();
+        let u_str = temp_dir.to_str().unwrap();
+
+        // 1. 构造真实万象 v18.4.2 最小环境：wanxiang.schema.yaml + custom_phrase.dict.yaml + .gram
+        std::fs::write(
+            temp_dir.join("wanxiang.schema.yaml"),
+            r#"schema:
+  schema_id: wanxiang
+  name: 万象拼音
+switches:
+  - name: ascii_mode
+  - name: ascii_punct
+  - name: full_shape
+  - name: emoji
+  - name: english_chinese
+  - options: [user_predict_off, user_predict_reorder, user_predict_post]
+  - options: [raw_input, tone_display, full_pinyin]
+  - options: [s2s, s2t, s2hk, s2tw]
+  - name: abbrev
+  - options: [comment_off, tone_hint, toneless_hint]
+  - name: super_tips
+  - name: charset_filter
+  - name: char_priority
+  - name: english
+grammar:
+  language: wanxiang-lts-zh-hans
+speller:
+  algebra:
+    __patch:
+      - wanxiang_algebra:/base/全拼
+"#,
+        )
+        .unwrap();
+        std::fs::write(
+            temp_dir.join("custom_phrase.dict.yaml"),
+            "---\nname: custom_phrase\nversion: \"LTS\"\nsort: by_weight\n...\n测试短语\tceshi\t100\n",
+        )
+        .unwrap();
+        std::fs::write(temp_dir.join("wanxiang-lts-zh-hans.gram"), b"dummy-gram").unwrap();
+
+        // 验证万象短语回退读取
+        let (phrases, _, _) = phrases::read_custom_phrases(u_str, None, Some("wanxiang"));
+        assert_eq!(phrases.len(), 1, "万象下无 custom_phrase.txt 时应回退读取 custom_phrase.dict.yaml");
+        assert_eq!(phrases[0].text, "测试短语");
+
+        // 2. 加载 -> 全面修改所有样式与万象开关 -> 保存 -> 重新加载断言全字段往返一致
+        let mut cfg = patcher::load_unified_config(u_str);
+        cfg.style.page_size = 9;
+        cfg.style.font_face = "HarmonyOS Sans SC".to_string();
+        cfg.style.font_point = 13;
+        cfg.style.label_font_face = Some("HarmonyOS Sans SC".to_string());
+        cfg.style.label_font_point = Some(12);
+        cfg.style.comment_font_face = Some("HarmonyOS Sans SC".to_string());
+        cfg.style.comment_font_point = Some(11);
+        cfg.style.antialias_mode = Some("cleartype".to_string());
+        cfg.style.label_format = Some("%s".to_string());
+        cfg.style.mark_text = Some("|".to_string());
+        cfg.style.hover_type = Some("semi_hilite".to_string());
+        cfg.style.paging_on_scroll = Some(true);
+        cfg.style.ascii_tip_follow_cursor = Some(true);
+        cfg.style.show_notifications_time = Some(1500);
+        cfg.style.display_tray_icon = true;
+        cfg.style.color_scheme = "win11_light".to_string();
+        cfg.style.color_scheme_dark = Some("win11_dark".to_string());
+        cfg.style.hilite_padding = Some(6);
+        cfg.style.hilite_spacing = Some(8);
+        cfg.style.shadow_offset_x = Some(-4);
+        cfg.style.shadow_offset_y = Some(6);
+        cfg.style.preedit_type = Some("preview".to_string());
+        cfg.style.vertical_text = Some(true);
+        cfg.wanxiang_advanced.user_predict_max_candidates = Some(7);
+        cfg.wanxiang_advanced.abbrev_insert_position = Some(4);
+        cfg.wanxiang_advanced.date_formats = Some(vec!["Y-m-d".to_string()]);
+        cfg.wanxiang_advanced.module_overrides.insert("paired_symbols".to_string(), "trigger: \"(\"".to_string());
+
+        cfg.rime_ice_toggles.user_predict_mode = 2;
+        cfg.rime_ice_toggles.super_tips = true;
+        cfg.rime_ice_toggles.abbrev = true;
+        cfg.rime_ice_toggles.charset_filter = true;
+        cfg.rime_ice_toggles.emoji = true;
+        cfg.rime_ice_toggles.chinese_english = true;
+        cfg.rime_ice_toggles.enable_grammar = true;
+        cfg.rime_ice_toggles.grammar_model = "wanxiang-lts-zh-hans".to_string();
+
+        patcher::save_unified_config(u_str, cfg).unwrap();
+
+        // 验证 default.custom.yaml 不含万象无效的 @name/traditionalization
+        let def_raw = std::fs::read_to_string(temp_dir.join("default.custom.yaml")).unwrap();
+        assert!(!def_raw.contains("switches/@name/traditionalization"), "纯万象方案不应写入无效的 switches/@name/traditionalization");
+
+        // 重新加载并逐项断言往返无损
+        let reloaded = patcher::load_unified_config(u_str);
+        assert_eq!(reloaded.style.page_size, 9);
+        assert_eq!(reloaded.style.font_face, "HarmonyOS Sans SC");
+        assert_eq!(reloaded.style.font_point, 13);
+        assert_eq!(reloaded.style.label_font_face.as_deref(), Some("HarmonyOS Sans SC"));
+        assert_eq!(reloaded.style.comment_font_face.as_deref(), Some("HarmonyOS Sans SC"));
+        assert_eq!(reloaded.style.antialias_mode.as_deref(), Some("cleartype"));
+        assert_eq!(reloaded.style.label_format.as_deref(), Some("%s"));
+        assert_eq!(reloaded.style.mark_text.as_deref(), Some("|"));
+        assert_eq!(reloaded.style.hover_type.as_deref(), Some("semi_hilite"));
+        assert_eq!(reloaded.style.paging_on_scroll, Some(true));
+        assert_eq!(reloaded.style.ascii_tip_follow_cursor, Some(true));
+        assert_eq!(reloaded.style.show_notifications_time, Some(1500));
+        assert!(reloaded.style.display_tray_icon);
+        assert_eq!(reloaded.style.color_scheme_dark.as_deref(), Some("win11_dark"));
+        assert_eq!(reloaded.style.hilite_padding, Some(6));
+        assert_eq!(reloaded.style.hilite_spacing, Some(8));
+        assert_eq!(reloaded.style.shadow_offset_x, Some(-4));
+        assert_eq!(reloaded.style.shadow_offset_y, Some(6));
+        assert_eq!(reloaded.style.preedit_type.as_deref(), Some("preview"));
+        assert_eq!(reloaded.style.vertical_text, Some(true));
+        assert_eq!(reloaded.wanxiang_advanced.user_predict_max_candidates, Some(7));
+        assert_eq!(reloaded.wanxiang_advanced.abbrev_insert_position, Some(4));
+        assert_eq!(reloaded.wanxiang_advanced.date_formats.as_deref(), Some(&["Y-m-d".to_string()][..]));
+        assert!(reloaded.wanxiang_advanced.module_overrides.contains_key("paired_symbols"));
+        assert_eq!(reloaded.rime_ice_toggles.user_predict_mode, 2);
+        assert!(reloaded.rime_ice_toggles.super_tips);
+        assert!(reloaded.rime_ice_toggles.emoji);
+        assert!(reloaded.rime_ice_toggles.chinese_english);
+        assert!(reloaded.rime_ice_toggles.enable_grammar);
+        assert_eq!(reloaded.rime_ice_toggles.grammar_model, "wanxiang-lts-zh-hans");
+
+        // 3. 验证仅保存外观（only_weasel）修改 page_size=6 时能同步更新 default.custom.yaml 和 wanxiang.custom.yaml
+        let mut cfg_only_weasel = reloaded;
+        cfg_only_weasel.style.page_size = 6;
+        patcher::save_weasel_config(u_str, &cfg_only_weasel).unwrap();
+        let def_after = std::fs::read_to_string(temp_dir.join("default.custom.yaml")).unwrap();
+        let wx_after = std::fs::read_to_string(temp_dir.join("wanxiang.custom.yaml")).unwrap();
+        assert!(def_after.contains("\"menu/page_size\": 6"), "only_weasel 改 page_size 应同步 default.custom.yaml");
+        assert!(wx_after.contains("\"menu/page_size\": 6"), "only_weasel 改 page_size 应同步 wanxiang.custom.yaml");
 
         let _ = std::fs::remove_dir_all(&temp_dir);
     }
