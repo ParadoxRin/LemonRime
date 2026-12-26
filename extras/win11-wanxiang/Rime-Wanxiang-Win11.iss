@@ -1,7 +1,7 @@
-﻿; Inno Setup 6 Script - WeaselTune (Rime Wanxiang Win11 Custom v1.0.6)
+﻿; Inno Setup 6 Script - WeaselTune (Rime Wanxiang Win11 Custom v1.0.7)
 #define MyAppName "WeaselTune"
 #define MyAppShortName "WeaselTune"
-#define MyAppVersion "1.0.6"
+#define MyAppVersion "1.0.7"
 #define MyAppPublisher "ParadoxRin"
 #define MyAppExeName "WeaselTune.exe"
 
@@ -25,6 +25,7 @@ PrivilegesRequired=admin
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 CloseApplications=yes
+ChangesAssociations=yes
 
 [Languages]
 Name: "default"; MessagesFile: "compiler:Default.isl"

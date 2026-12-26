@@ -37,6 +37,7 @@ export const WanxiangCoreView: React.FC<WanxiangCoreViewProps> = ({
 }) => {
   const [mountsInfo, setMountsInfo] = useState<SchemaDictMountsInfo | null>(null);
   const [togglingTable, setTogglingTable] = useState<string | null>(null);
+  const [mountError, setMountError] = useState<string | null>(null);
   const [downloadingGrammar, setDownloadingGrammar] = useState(false);
   const [grammarProgress, setGrammarProgress] = useState<{ percent: number; message: string } | null>(null);
   const [grammarError, setGrammarError] = useState<string | null>(null);
@@ -61,16 +62,18 @@ export const WanxiangCoreView: React.FC<WanxiangCoreViewProps> = ({
   const handleToggleTable = async (tableName: string, nextEnabled: boolean) => {
     if (!userDir || togglingTable) return;
     setTogglingTable(tableName);
+    setMountError(null);
     try {
-      await invoke('toggle_schema_dict_mount', {
+      const updated = await invoke<SchemaDictMountsInfo>('toggle_dict_mount_table', {
         userDir,
         schemaId: 'wanxiang',
         tableName,
         enabled: nextEnabled,
       });
-      await loadMounts();
-    } catch (e) {
+      setMountsInfo(updated);
+    } catch (e: any) {
       console.error('切换词库挂载失败:', e);
+      setMountError(`切换词库失败：${typeof e === 'string' ? e : e?.message || '请检查 wanxiang.dict.yaml'}`);
     } finally {
       setTogglingTable(null);
     }
@@ -389,45 +392,56 @@ export const WanxiangCoreView: React.FC<WanxiangCoreViewProps> = ({
           )}
         </div>
         <div style={{ fontSize: '12px', color: 'var(--text-muted)', marginBottom: '12px' }}>
-          勾选启停子词库，保存并部署后生效。
+          勾选启停本地已存在的子词库，修改立即写入 `wanxiang.dict.yaml`，点击右上角重新部署后生效。
         </div>
 
+        {mountError && (
+          <div style={{ marginBottom: '10px', display: 'flex', alignItems: 'center', gap: '6px', fontSize: '12px', color: 'var(--accent-rose)' }}>
+            <AlertCircle size={13} /> {mountError}
+          </div>
+        )}
+
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '8px' }}>
-          {(mountsInfo?.mounted_tables || []).map((t) => (
-            <label
-              key={t.name}
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: '10px',
-                padding: '9px 12px',
-                borderRadius: '6px',
-                backgroundColor: t.enabled ? 'var(--accent-glow)' : 'var(--bg-tertiary)',
-                border: t.enabled ? '1px solid var(--border-accent)' : '1px solid var(--border)',
-                opacity: t.enabled ? 1 : 0.72,
-                cursor: togglingTable === t.name ? 'wait' : 'pointer',
-              }}
-            >
-              <input
-                type="checkbox"
-                disabled={togglingTable === t.name}
-                checked={t.enabled}
-                onChange={(e) => handleToggleTable(t.name, e.target.checked)}
-                style={{ width: '15px', height: '15px', flexShrink: 0, cursor: 'pointer' }}
-              />
-              <div style={{ minWidth: 0, flex: 1 }}>
-                <div style={{ fontSize: '13px', fontWeight: 600, color: 'var(--text-main)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                  {t.description || t.name}
+          {(mountsInfo?.mounted_tables || []).map((t) => {
+            const missingFile = !t.exists && !t.enabled;
+            const isDisabled = togglingTable === t.name || missingFile;
+            return (
+              <label
+                key={t.name}
+                title={missingFile ? `未在 dicts 目录下检测到 ${t.relative_path}，放入后即可勾选` : t.description || t.name}
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '10px',
+                  padding: '9px 12px',
+                  borderRadius: '6px',
+                  backgroundColor: t.enabled ? 'var(--accent-glow)' : 'var(--bg-tertiary)',
+                  border: t.enabled ? '1px solid var(--border-accent)' : '1px solid var(--border)',
+                  opacity: missingFile ? 0.52 : t.enabled ? 1 : 0.78,
+                  cursor: togglingTable === t.name ? 'wait' : missingFile ? 'not-allowed' : 'pointer',
+                }}
+              >
+                <input
+                  type="checkbox"
+                  disabled={isDisabled}
+                  checked={t.enabled}
+                  onChange={(e) => handleToggleTable(t.name, e.target.checked)}
+                  style={{ width: '15px', height: '15px', flexShrink: 0, cursor: isDisabled ? 'not-allowed' : 'pointer' }}
+                />
+                <div style={{ minWidth: 0, flex: 1 }}>
+                  <div style={{ fontSize: '13px', fontWeight: 600, color: 'var(--text-main)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                    {t.description || t.name}
+                  </div>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginTop: '2px' }}>
+                    <span className="mono" style={{ fontSize: '11px', color: 'var(--text-dim)' }}>{t.name}</span>
+                    <span style={{ fontSize: '11px', color: 'var(--text-dim)' }}>
+                      · {!t.exists ? '未下载（需放入 dicts/）' : t.size_kb >= 1024 ? `${(t.size_kb / 1024).toFixed(1)} MB` : `${Math.round(t.size_kb)} KB`}
+                    </span>
+                  </div>
                 </div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginTop: '2px' }}>
-                  <span className="mono" style={{ fontSize: '11px', color: 'var(--text-dim)' }}>{t.name}</span>
-                  <span style={{ fontSize: '11px', color: 'var(--text-dim)' }}>
-                    · {t.size_kb >= 1024 ? `${(t.size_kb / 1024).toFixed(1)} MB` : `${Math.round(t.size_kb)} KB`}
-                  </span>
-                </div>
-              </div>
-            </label>
-          ))}
+              </label>
+            );
+          })}
         </div>
       </div>
 
