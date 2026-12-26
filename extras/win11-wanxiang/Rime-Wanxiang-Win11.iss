@@ -1,8 +1,8 @@
-﻿; Inno Setup 6 Script - 小狼毫万象拼音 Win11 定制版
+﻿; Inno Setup 6 Script - 小狼毫万象拼音 Win11 定制版 (v1.0.1 修复版 + 完整卸载)
 #define MyAppName "小狼毫万象拼音 (Win11 定制版)"
 #define MyAppShortName "WeaselTune 配置中心"
-#define MyAppVersion "1.0.0"
-#define MyAppPublisher "Rime Wanxiang Win11 Custom"
+#define MyAppVersion "1.0.1"
+#define MyAppPublisher "ParadoxRin (Rime Wanxiang Win11 Custom)"
 #define MyAppExeName "WeaselTune.exe"
 
 [Setup]
@@ -15,7 +15,7 @@ DefaultGroupName=小狼毫万象拼音
 DisableProgramGroupPage=yes
 OutputDir=c:\Users\Rin\Documents\Rime-Download
 OutputBaseFilename=Rime-Wanxiang-Win11-Setup
-SetupIconFile=c:\Users\Rin\Documents\Rime-Download\icons\rime-app.ico
+SetupIconFile=c:\Users\Rin\Documents\Rime-Download\WeaselTune-src\extras\win11-wanxiang\icons\rime-app.ico
 UninstallDisplayIcon={app}\rime-app.ico
 UninstallDisplayName={#MyAppName}
 Compression=lzma2/fast
@@ -33,31 +33,34 @@ Name: "default"; MessagesFile: "compiler:Default.isl"
 Name: "desktopicon"; Description: "创建 WeaselTune 配置中心桌面快捷方式"; GroupDescription: "附加任务:"
 
 [Files]
-; 1. 定制控制面板与图标
-Source: "c:\Users\Rin\Documents\Rime-Download\WeaselTune\WeaselTune.exe"; DestDir: "{app}"; Flags: ignoreversion
-Source: "c:\Users\Rin\Documents\Rime-Download\icons\rime-app.ico"; DestDir: "{app}"; Flags: ignoreversion
-Source: "c:\Users\Rin\Documents\Rime-Download\Installer-Staging\deploy-weasel.ps1"; DestDir: "{app}"; Flags: ignoreversion
+; 1. 定制控制面板、图标与部署/卸载脚本
+Source: "c:\Users\Rin\Documents\Rime-Download\Installer-Staging\WeaselTune.exe"; DestDir: "{app}"; Flags: ignoreversion
+Source: "c:\Users\Rin\Documents\Rime-Download\WeaselTune-src\extras\win11-wanxiang\icons\rime-app.ico"; DestDir: "{app}"; Flags: ignoreversion
+Source: "c:\Users\Rin\Documents\Rime-Download\WeaselTune-src\extras\win11-wanxiang\deploy-weasel.ps1"; DestDir: "{app}"; Flags: ignoreversion
+Source: "c:\Users\Rin\Documents\Rime-Download\WeaselTune-src\extras\win11-wanxiang\uninstall-all.ps1"; DestDir: "{app}"; Flags: ignoreversion
 
 ; 2. 小狼毫 0.18.0 安装程序（安装后自动删除临时文件）
-Source: "c:\Users\Rin\Documents\Rime-Download\weasel-0.18.0.0-installer.exe"; DestDir: "{tmp}"; Flags: deleteafterinstall nocompression
+Source: "c:\Users\Rin\Documents\Rime-Download\Installer-Staging\weasel-0.18.0.0-installer.exe"; DestDir: "{tmp}"; Flags: deleteafterinstall nocompression
 
 ; 3. 万象拼音方案、最新词库、Lua 脚本、Win11 浅/深皮肤、现代任务栏图标
 Source: "c:\Users\Rin\Documents\Rime-Download\Installer-Staging\rime-user\*"; DestDir: "{userappdata}\Rime"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 ; 4. Octagram 语法语言模型（已是高度压缩的二进制文件，跳过二次压缩以大幅提升打包和安装速度）
-Source: "c:\Users\Rin\Documents\Rime-Download\wanxiang-lts-zh-hans.gram"; DestDir: "{userappdata}\Rime"; Flags: ignoreversion nocompression
+Source: "C:\Users\Rin\AppData\Roaming\Rime\wanxiang-lts-zh-hans.gram"; DestDir: "{userappdata}\Rime"; Flags: ignoreversion nocompression
 
 [Icons]
 Name: "{group}\{#MyAppShortName}"; Filename: "{app}\{#MyAppExeName}"; IconFilename: "{app}\rime-app.ico"
-Name: "{group}\卸载 {#MyAppName}"; Filename: "{uninstallexe}"
+Name: "{group}\卸载 {#MyAppName}"; Filename: "{uninstallexe}"; IconFilename: "{app}\rime-app.ico"
 Name: "{autodesktop}\{#MyAppShortName}"; Filename: "{app}\{#MyAppExeName}"; IconFilename: "{app}\rime-app.ico"; Tasks: desktopicon
 
 [Run]
-; 静默安装小狼毫 0.18.0
+; 1. 静默安装小狼毫 0.18.0
 Filename: "{tmp}\weasel-0.18.0.0-installer.exe"; Parameters: "/S"; StatusMsg: "正在安装小狼毫输入法 0.18.0..."; Flags: waituntilterminated
-; 执行首次全量部署并启动输入法服务
+; 2. 执行首次全量部署（仅部署并立即退出，绝不阻塞）
 Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File ""{app}\deploy-weasel.ps1"""; StatusMsg: "正在部署万象拼音词库、语言模型与 Win11 外观（约 10-20 秒）..."; Flags: runhidden waituntilterminated
-; 安装完成后可选启动控制面板
+; 3. 在普通用户会话下非阻塞启动小狼毫算法服务
+Filename: "{autopf}\Rime\weasel-0.18.0\WeaselServer.exe"; Flags: nowait runasoriginaluser skipifdoesntexist
+; 4. 安装完成后可选启动控制面板
 Filename: "{app}\{#MyAppExeName}"; Description: "立即打开 WeaselTune 配置中心"; Flags: nowait postinstall skipifsilent runasoriginaluser
 
 [Code]
@@ -70,5 +73,34 @@ begin
     // 安装释放文件前先安全退出正在运行的小狼毫服务和配置中心，避免文件占用
     Exec('taskkill.exe', '/F /IM WeaselTune.exe', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
     Exec('taskkill.exe', '/F /IM WeaselServer.exe', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+    Exec('taskkill.exe', '/F /IM WeaselDeployer.exe', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+  end;
+end;
+
+procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
+var
+  ResultCode: Integer;
+  Args: String;
+  RemoveUser: Boolean;
+begin
+  if CurUninstallStep = usUninstall then
+  begin
+    if UninstallSilent then
+    begin
+      RemoveUser := True;
+    end
+    else
+    begin
+      RemoveUser := (MsgBox(
+        '是否同时彻底删除用户配置、万象词库与语言模型目录 (%APPDATA%\Rime)？' + #13#10 +
+        '选「是」将完整清除所有安装内容；选「否」则保留你的个人词频与配置。',
+        mbConfirmation, MB_YESNO) = IDYES);
+    end;
+
+    Args := '-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File "' + ExpandConstant('{app}\uninstall-all.ps1') + '"';
+    if RemoveUser then
+      Args := Args + ' -RemoveUserData';
+
+    Exec('powershell.exe', Args, '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
   end;
 end;
