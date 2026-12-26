@@ -1,6 +1,5 @@
 import { useState, useEffect } from 'react';
 import { invoke } from '@tauri-apps/api/core';
-import { listen } from '@tauri-apps/api/event';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import packageJson from '../package.json';
 import {
@@ -22,7 +21,6 @@ import {
   LayoutDashboard,
   Palette,
   Sparkles,
-  Download,
   Keyboard,
   BookA,
   Monitor,
@@ -34,7 +32,6 @@ import {
   AlertCircle,
   Sun,
   Moon,
-  ExternalLink,
 } from 'lucide-react';
 
 export function App() {
@@ -107,176 +104,6 @@ export function App() {
   const toggleTheme = () => {
     setThemeMode((prev) => (prev === 'auto' ? 'light' : prev === 'light' ? 'dark' : 'auto'));
   };
-
-  const [updateInfo, setUpdateInfo] = useState<{
-    status: 'idle' | 'checking' | 'latest' | 'available' | 'error';
-    latestVersion?: string;
-    releaseUrl?: string;
-    errorMessage?: string;
-  }>({ status: 'idle' });
-  const [updateBannerDismissed, setUpdateBannerDismissed] = useState(false);
-  const [selfUpdating, setSelfUpdating] = useState(false);
-  const [selfUpdateProgress, setSelfUpdateProgress] = useState<{
-    phase: string;
-    percent: number;
-    message: string;
-  } | null>(null);
-  const [selfUpdateError, setSelfUpdateError] = useState<string | null>(null);
-
-  useEffect(() => {
-    let unlisten: (() => void) | null = null;
-    listen<{ phase: string; percent: number; message: string }>('app-update-progress', (event) => {
-      setSelfUpdateProgress({
-        phase: event.payload.phase,
-        percent: event.payload.percent,
-        message: event.payload.message,
-      });
-    })
-      .then((fn) => {
-        unlisten = fn;
-      })
-      .catch(() => {});
-    return () => {
-      if (unlisten) unlisten();
-    };
-  }, []);
-
-  const handleSelfUpdate = async (mirrorPrefix?: string) => {
-    if (selfUpdating || !updateInfo.latestVersion) return;
-    setSelfUpdating(true);
-    setSelfUpdateError(null);
-    setSelfUpdateProgress({
-      phase: 'downloading',
-      percent: 0,
-      message: `正在准备下载 ${updateInfo.latestVersion}...`,
-    });
-    try {
-      await invoke('download_and_apply_app_update', {
-        versionTag: updateInfo.latestVersion,
-        mirrorPrefix: mirrorPrefix || null,
-      });
-    } catch (err: any) {
-      setSelfUpdating(false);
-      setSelfUpdateError(typeof err === 'string' ? err : err?.message || '自动更新失败');
-    }
-  };
-
-  const openExternalUrl = async (url: string) => {
-    try {
-      const { openUrl } = await import('@tauri-apps/plugin-opener');
-      await openUrl(url);
-    } catch {
-      window.open(url, '_blank');
-    }
-  };
-
-  const checkForUpdates = async (silent = false) => {
-    if (!silent) {
-      setUpdateInfo({ status: 'checking' });
-      setUpdateBannerDismissed(false);
-    }
-    try {
-      // 静默启动检查：30 分钟内已检查过且命中缓存则复用，避免频繁重启消耗 GitHub API 配额
-      const CACHE_KEY = 'weaseltune_last_update_check';
-      const CACHE_TTL_MS = 30 * 60 * 1000;
-      let latestTag = '';
-      let releaseUrl = 'https://github.com/harry10086/WeaselTune/releases';
-
-      if (silent) {
-        try {
-          const cachedRaw = localStorage.getItem(CACHE_KEY);
-          if (cachedRaw) {
-            const cached = JSON.parse(cachedRaw);
-            if (cached?.ts && Date.now() - cached.ts < CACHE_TTL_MS && cached.latestTag) {
-              latestTag = cached.latestTag;
-              releaseUrl = cached.releaseUrl || releaseUrl;
-            }
-          }
-        } catch {
-          // ignore cache parse errors
-        }
-      }
-
-      if (!latestTag) {
-        const data = await invoke<{ tag_name: string; html_url: string; source: string }>(
-          'check_app_latest_release'
-        );
-        latestTag = (data.tag_name || '').trim();
-        releaseUrl = data.html_url || releaseUrl;
-        try {
-          localStorage.setItem(
-            CACHE_KEY,
-            JSON.stringify({ ts: Date.now(), latestTag, releaseUrl })
-          );
-        } catch {
-          // ignore storage errors
-        }
-      }
-
-      const cleanVer = (v: string) => v.replace(/^v/, '').trim();
-      const cur = cleanVer(packageJson.version);
-      const lat = cleanVer(latestTag);
-
-      const p1 = lat.split('.').map((x: string) => parseInt(x) || 0);
-      const p2 = cur.split('.').map((x: string) => parseInt(x) || 0);
-      let isNewer = false;
-      for (let i = 0; i < Math.max(p1.length, p2.length); i++) {
-        const a = p1[i] || 0;
-        const b = p2[i] || 0;
-        if (a > b) {
-          isNewer = true;
-          break;
-        }
-        if (a < b) {
-          break;
-        }
-      }
-
-      const formattedLatest = latestTag.startsWith('v') ? latestTag : `v${latestTag}`;
-      if (isNewer) {
-        setUpdateInfo({
-          status: 'available',
-          latestVersion: formattedLatest,
-          releaseUrl,
-        });
-        if (silent) {
-          const ignored = localStorage.getItem('weaseltune_ignored_update_version');
-          if (ignored === formattedLatest) {
-            setUpdateBannerDismissed(true);
-          } else {
-            setUpdateBannerDismissed(false);
-          }
-        } else {
-          localStorage.removeItem('weaseltune_ignored_update_version');
-          setUpdateBannerDismissed(false);
-        }
-      } else if (!silent) {
-        setUpdateInfo({
-          status: 'latest',
-          latestVersion: formattedLatest,
-          releaseUrl,
-        });
-      }
-    } catch (err: any) {
-      if (!silent) {
-        console.error('Check update failed:', err);
-        const rawMsg = typeof err === 'string' ? err : err?.message || String(err || '');
-        setUpdateInfo({
-          status: 'error',
-          releaseUrl: 'https://github.com/harry10086/WeaselTune/releases',
-          errorMessage: rawMsg || '检查失败，请确认网络连接或系统代理设置',
-        });
-      }
-    }
-  };
-
-  // 启动后延迟 1.5 秒静默自动检查是否有新版本（有新版本即提醒，无更新或离线不打扰）
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      checkForUpdates(true);
-    }, 1500);
-    return () => clearTimeout(timer);
-  }, []);
 
   const showToast = (text: string, type: 'success' | 'error' = 'success') => {
     setToastMessage({ text, type });
@@ -577,6 +404,7 @@ export function App() {
         schemaId: env.active_schema_id,
       });
       setPhrases(items);
+      setPhrasesDirty(false);
       setActivePhraseFile(fileToSave);
       showToast(`自定义短语已成功安全写入 ${fileToSave}！`);
     } catch (err: any) {
@@ -644,17 +472,23 @@ export function App() {
       const newSchemes = exists
         ? prev.preset_schemes.map((s) => (s.id === updatedScheme.id ? updatedScheme : s))
         : [updatedScheme, ...prev.preset_schemes];
+      const isEditingDarkOnly =
+        exists &&
+        updatedScheme.id === prev.style.color_scheme_dark &&
+        updatedScheme.id !== prev.style.color_scheme;
       const followLight =
         !prev.style.color_scheme_dark ||
         prev.style.color_scheme_dark === prev.style.color_scheme;
       return {
         ...prev,
         preset_schemes: newSchemes,
-        style: {
-          ...prev.style,
-          color_scheme: updatedScheme.id,
-          ...(followLight ? { color_scheme_dark: updatedScheme.id } : {}),
-        },
+        style: isEditingDarkOnly
+          ? prev.style
+          : {
+              ...prev.style,
+              color_scheme: updatedScheme.id,
+              ...(followLight ? { color_scheme_dark: updatedScheme.id } : {}),
+            },
       };
     });
   };
@@ -669,13 +503,15 @@ export function App() {
         prev.style.color_scheme === schemeId
           ? (remaining[0]?.id || 'aqua')
           : prev.style.color_scheme;
+      const nextDarkScheme =
+        prev.style.color_scheme_dark === schemeId ? '' : prev.style.color_scheme_dark;
       if (target) {
         showToast(`已移除自定义皮肤「${target.name}」，点击右上角保存或部署即可写入配置`, 'success');
       }
       return {
         ...prev,
         preset_schemes: remaining,
-        style: { ...prev.style, color_scheme: nextColorScheme },
+        style: { ...prev.style, color_scheme: nextColorScheme, color_scheme_dark: nextDarkScheme },
       };
     });
   };
@@ -889,155 +725,6 @@ export function App() {
 
         {/* 内容滚动画布 */}
         <div style={{ flex: 1, overflowY: 'auto', padding: '28px' }}>
-          {/* 启动自动检查发现新版本时的顶部提醒横幅 */}
-          {updateInfo.status === 'available' && !updateBannerDismissed && (
-            <div
-              style={{
-                marginBottom: '18px',
-                padding: '12px 16px',
-                borderRadius: '12px',
-                backgroundColor: 'var(--accent-glow)',
-                border: '1px solid var(--border-accent)',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                flexWrap: 'wrap',
-                gap: '12px',
-              }}
-            >
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', flex: 1, minWidth: '260px' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '10px', fontSize: '13px', color: 'var(--text-main)', flexWrap: 'wrap' }}>
-                  <span style={{ fontWeight: 700, color: 'var(--accent)' }}>
-                    🎉 发现 WeaselTune 新版本 {updateInfo.latestVersion}
-                  </span>
-                  <span style={{ color: 'var(--text-muted)', fontSize: '12px' }}>
-                    当前版本 v{packageJson.version}，支持软件内一键下载、SHA-256 校验并自动替换重启。
-                  </span>
-                </div>
-                {selfUpdating && selfUpdateProgress && (
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '5px' }}>
-                    <div style={{ fontSize: '12px', color: 'var(--accent)', fontWeight: 600 }}>
-                      {selfUpdateProgress.message}
-                    </div>
-                    <div style={{ width: '100%', maxWidth: '420px', height: '6px', borderRadius: '999px', backgroundColor: 'rgba(148, 163, 184, 0.25)', overflow: 'hidden' }}>
-                      <div
-                        style={{
-                          width: `${Math.max(4, Math.min(100, selfUpdateProgress.percent))}%`,
-                          height: '100%',
-                          backgroundColor: 'var(--accent)',
-                          transition: 'width 0.2s ease',
-                        }}
-                      />
-                    </div>
-                  </div>
-                )}
-                {selfUpdateError && (
-                  <div style={{ fontSize: '12px', color: '#f87171' }}>
-                    ⚠️ {selfUpdateError}
-                  </div>
-                )}
-              </div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-                <button
-                  type="button"
-                  className="btn-primary"
-                  disabled={selfUpdating}
-                  onClick={() => handleSelfUpdate()}
-                  style={{
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: '5px',
-                    padding: '6px 12px',
-                    borderRadius: '7px',
-                    fontSize: '12px',
-                    cursor: selfUpdating ? 'not-allowed' : 'pointer',
-                    opacity: selfUpdating ? 0.7 : 1,
-                  }}
-                >
-                  <Download size={12} />
-                  {selfUpdating ? '正在更新...' : '一键自动更新'}
-                </button>
-                {selfUpdateError && !selfUpdating && (
-                  <button
-                    type="button"
-                    onClick={() => handleSelfUpdate('https://ghfast.top')}
-                    style={{
-                      padding: '6px 10px',
-                      borderRadius: '7px',
-                      fontSize: '12px',
-                      border: '1px solid var(--border-accent)',
-                      backgroundColor: 'transparent',
-                      color: 'var(--accent)',
-                      cursor: 'pointer',
-                    }}
-                  >
-                    国内镜像重试
-                  </button>
-                )}
-                <button
-                  type="button"
-                  onClick={() =>
-                    openExternalUrl(
-                      updateInfo.releaseUrl || 'https://github.com/harry10086/WeaselTune/releases'
-                    )
-                  }
-                  style={{
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: '4px',
-                    padding: '6px 10px',
-                    borderRadius: '7px',
-                    fontSize: '12px',
-                    border: '1px solid var(--border)',
-                    backgroundColor: 'transparent',
-                    color: 'var(--text-muted)',
-                    cursor: 'pointer',
-                  }}
-                >
-                  更新日志
-                  <ExternalLink size={11} />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    if (updateInfo.latestVersion) {
-                      localStorage.setItem('weaseltune_ignored_update_version', updateInfo.latestVersion);
-                    }
-                    setUpdateBannerDismissed(true);
-                  }}
-                  style={{
-                    padding: '6px 10px',
-                    borderRadius: '7px',
-                    border: '1px solid var(--border)',
-                    backgroundColor: 'var(--bg-card)',
-                    color: 'var(--text-muted)',
-                    fontSize: '12px',
-                    cursor: 'pointer',
-                  }}
-                  title="本次不再弹窗提醒该版本，新版本发布时会再次提醒"
-                >
-                  忽略此版本
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setUpdateBannerDismissed(true)}
-                  style={{
-                    padding: '6px 8px',
-                    borderRadius: '7px',
-                    border: '1px solid var(--border)',
-                    backgroundColor: 'var(--bg-card)',
-                    color: 'var(--text-dim)',
-                    fontSize: '12px',
-                    cursor: 'pointer',
-                  }}
-                  title="暂时关闭提示"
-                >
-                  ✕
-                </button>
-              </div>
-            </div>
-          )}
-
           {loading ? (
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '100%', color: '#94a3b8', fontSize: '15px' }}>
               正在加载 Rime 配置...
@@ -1065,7 +752,12 @@ export function App() {
                   defaultSchemes={defaultSchemes}
                   toggles={config.rime_ice_toggles}
                   activeSchemaId={env?.active_schema_id}
-                  onChange={(newStyle) => setConfig((prev) => prev ? { ...prev, style: newStyle } : prev)}
+                  onChange={(newStyle) => {
+                    if (config && newStyle.page_size !== config.style.page_size) {
+                      setHasNonWeaselEdits(true);
+                    }
+                    setConfig((prev) => (prev ? { ...prev, style: newStyle } : prev));
+                  }}
                   onSchemeChange={handleSchemeChange}
                   onSchemeDelete={handleDeleteScheme}
                 />

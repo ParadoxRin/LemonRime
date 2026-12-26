@@ -100,6 +100,7 @@ export const AppearanceView: React.FC<AppearanceViewProps> = ({
   const [copiedToast, setCopiedToast] = useState(false);
   const [confirmDeleteSchemeId, setConfirmDeleteSchemeId] = useState<string | null>(null);
   const [isPreviewPinned, setIsPreviewPinned] = useState(true);
+  const [previewEnv, setPreviewEnv] = useState<'light' | 'dark'>('light');
 
   const [showNewModal, setShowNewModal] = useState(false);
   const [modalMode, setModalMode] = useState<'yaml' | 'manual'>('yaml');
@@ -152,6 +153,9 @@ export const AppearanceView: React.FC<AppearanceViewProps> = ({
   const darkSchemeObj =
     presetSchemes.find((s) => s.id === styleConfig.color_scheme_dark) || currentScheme;
 
+  const editingScheme =
+    previewEnv === 'dark' && styleConfig.color_scheme_dark ? darkSchemeObj : currentScheme;
+
   const customSchemes = useMemo(() => {
     const defaultIds = new Set(defaultSchemes.map((d) => d.id));
     return presetSchemes.filter((s) => !defaultIds.has(s.id));
@@ -187,29 +191,29 @@ export const AppearanceView: React.FC<AppearanceViewProps> = ({
 
   const getEffectiveColor = (key: keyof ColorSchemeItem): string => {
     if (key === 'hilited_candidate_back_color') {
-      return currentScheme.hilited_candidate_back_color || currentScheme.hilited_back_color || '#eaeaea';
+      return editingScheme.hilited_candidate_back_color || editingScheme.hilited_back_color || '#eaeaea';
     }
     if (key === 'hilited_candidate_text_color') {
-      return currentScheme.hilited_candidate_text_color || currentScheme.hilited_text_color || '#1b1b1b';
+      return editingScheme.hilited_candidate_text_color || editingScheme.hilited_text_color || '#1b1b1b';
     }
     if (key === 'hilited_label_color') {
       return (
-        currentScheme.hilited_label_color ||
-        currentScheme.hilited_candidate_text_color ||
-        currentScheme.label_color ||
+        editingScheme.hilited_label_color ||
+        editingScheme.hilited_candidate_text_color ||
+        editingScheme.label_color ||
         '#1b1b1b'
       );
     }
     if (key === 'hilited_comment_text_color') {
-      return currentScheme.hilited_comment_text_color || currentScheme.candidate_text_color || '#5c5c5c';
+      return editingScheme.hilited_comment_text_color || editingScheme.candidate_text_color || '#5c5c5c';
     }
     if (key === 'hilited_mark_color') {
-      return currentScheme.hilited_mark_color || '#0067c0';
+      return editingScheme.hilited_mark_color || '#0067c0';
     }
     if (key === 'shadow_color') {
-      return currentScheme.shadow_color || '#00000022';
+      return editingScheme.shadow_color || '#00000022';
     }
-    return (currentScheme[key] as string) || '#000000';
+    return (editingScheme[key] as string) || '#000000';
   };
 
   const updateColor = (field: keyof ColorSchemeItem, val: string) => {
@@ -217,33 +221,33 @@ export const AppearanceView: React.FC<AppearanceViewProps> = ({
     if (!normalized.startsWith('#') && !normalized.startsWith('0x') && !normalized.startsWith('0X')) {
       normalized = `#${normalized}`;
     }
-    onSchemeChange({ ...currentScheme, [field]: normalized });
+    onSchemeChange({ ...editingScheme, [field]: normalized });
   };
 
   const isColorModified = useMemo(() => {
-    const def = defaultSchemes.find((s) => s.id === currentScheme.id);
+    const def = defaultSchemes.find((s) => s.id === editingScheme.id);
     if (!def) return false;
     const eq = (a?: string, b?: string) => (a || '').trim().toLowerCase() === (b || '').trim().toLowerCase();
     return !(
-      eq(currentScheme.back_color, def.back_color) &&
-      eq(currentScheme.text_color, def.text_color) &&
-      eq(currentScheme.label_color, def.label_color) &&
-      eq(currentScheme.candidate_text_color, def.candidate_text_color) &&
-      eq(currentScheme.hilited_text_color, def.hilited_text_color) &&
-      eq(currentScheme.hilited_back_color, def.hilited_back_color) &&
-      eq(currentScheme.hilited_candidate_back_color, def.hilited_candidate_back_color) &&
-      eq(currentScheme.hilited_candidate_text_color, def.hilited_candidate_text_color) &&
-      eq(currentScheme.hilited_label_color, def.hilited_label_color) &&
-      eq(currentScheme.hilited_comment_text_color, def.hilited_comment_text_color) &&
-      eq(currentScheme.hilited_mark_color, def.hilited_mark_color) &&
-      eq(currentScheme.shadow_color, def.shadow_color) &&
-      eq(currentScheme.border_color, def.border_color) &&
-      eq(currentScheme.comment_text_color, def.comment_text_color)
+      eq(editingScheme.back_color, def.back_color) &&
+      eq(editingScheme.text_color, def.text_color) &&
+      eq(editingScheme.label_color, def.label_color) &&
+      eq(editingScheme.candidate_text_color, def.candidate_text_color) &&
+      eq(editingScheme.hilited_text_color, def.hilited_text_color) &&
+      eq(editingScheme.hilited_back_color, def.hilited_back_color) &&
+      eq(editingScheme.hilited_candidate_back_color, def.hilited_candidate_back_color) &&
+      eq(editingScheme.hilited_candidate_text_color, def.hilited_candidate_text_color) &&
+      eq(editingScheme.hilited_label_color, def.hilited_label_color) &&
+      eq(editingScheme.hilited_comment_text_color, def.hilited_comment_text_color) &&
+      eq(editingScheme.hilited_mark_color, def.hilited_mark_color) &&
+      eq(editingScheme.shadow_color, def.shadow_color) &&
+      eq(editingScheme.border_color, def.border_color) &&
+      eq(editingScheme.comment_text_color, def.comment_text_color)
     );
-  }, [currentScheme, defaultSchemes]);
+  }, [editingScheme, defaultSchemes]);
 
   const handleResetColors = () => {
-    const def = defaultSchemes.find((s) => s.id === currentScheme.id);
+    const def = defaultSchemes.find((s) => s.id === editingScheme.id);
     if (def) {
       onSchemeChange({ ...def });
       setResetToast(true);
@@ -322,6 +326,7 @@ hilited_comment_text_color: 0xFFD9F99D`;
     try {
       const scheme = await invoke<ColorSchemeItem>('parse_color_scheme_yaml', { yamlStr: yamlText });
       onSchemeChange(scheme);
+      setPreviewEnv('light');
       setShowNewModal(false);
       setSuccessToast(`已创建并应用皮肤「${scheme.name}」`);
       setTimeout(() => setSuccessToast(null), 3000);
@@ -359,6 +364,7 @@ hilited_comment_text_color: 0xFFD9F99D`;
       comment_text_color: manualColors.comment_text_color,
     };
     onSchemeChange(newScheme);
+    setPreviewEnv('light');
     setShowNewModal(false);
     setSuccessToast(`已创建并应用皮肤「${newScheme.name}」`);
     setTimeout(() => setSuccessToast(null), 3000);
@@ -420,7 +426,7 @@ hilited_comment_text_color: 0xFFD9F99D`;
   };
 
   const handleOpenExportModal = () => {
-    setExportedYaml(generateSchemeYaml(currentScheme));
+    setExportedYaml(generateSchemeYaml(editingScheme));
     setShowExportModal(true);
     setCopiedToast(false);
   };
@@ -459,6 +465,8 @@ hilited_comment_text_color: 0xFFD9F99D`;
           activeSchemaId={activeSchemaId}
           isPinned={isPreviewPinned}
           onTogglePin={() => setIsPreviewPinned((p) => !p)}
+          previewEnv={previewEnv}
+          onPreviewEnvChange={setPreviewEnv}
         />
       </div>
 
@@ -535,6 +543,7 @@ hilited_comment_text_color: 0xFFD9F99D`;
               value={styleConfig.color_scheme}
               onChange={(e) => {
                 setConfirmDeleteSchemeId(null);
+                setPreviewEnv('light');
                 updateStyle({ color_scheme: e.target.value });
               }}
               style={selectStyle}
@@ -556,6 +565,7 @@ hilited_comment_text_color: 0xFFD9F99D`;
               value={!styleConfig.color_scheme_dark ? '__follow__' : styleConfig.color_scheme_dark}
               onChange={(e) => {
                 const val = e.target.value;
+                setPreviewEnv('dark');
                 updateStyle({ color_scheme_dark: val === '__follow__' ? '' : val });
               }}
               style={selectStyle}
@@ -599,6 +609,7 @@ hilited_comment_text_color: 0xFFD9F99D`;
                     type="button"
                     onClick={() => {
                       setConfirmDeleteSchemeId(null);
+                      setPreviewEnv('light');
                       updateStyle({ color_scheme: cs.id });
                     }}
                     style={{
@@ -661,7 +672,7 @@ hilited_comment_text_color: 0xFFD9F99D`;
         {/* 实时调色盘（可折叠） */}
         <details style={{ borderTop: '1px solid var(--border)', paddingTop: '12px' }}>
           <summary style={{ cursor: 'pointer', fontSize: '13px', fontWeight: 600, color: 'var(--text-main)', userSelect: 'none' }}>
-            实时调色盘微调（{colorItems.length} 项）
+            实时调色盘微调（{colorItems.length} 项 · 当前：{editingScheme.name}）
           </summary>
           <div style={{ marginTop: '12px', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '8px' }}>
             {colorItems.map((item) => {

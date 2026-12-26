@@ -8,7 +8,7 @@ use tauri::Emitter;
 
 use crate::schema_store::apply_mirror_url;
 
-const GITHUB_REPO: &str = "harry10086/WeaselTune";
+const GITHUB_REPO: &str = "ParadoxRin/WeaselTune";
 const MIN_VALID_EXE_BYTES: u64 = 1024 * 1024; // 1 MB 下限，防止误下载 HTML 错误页覆盖程序
 
 #[derive(Serialize, Deserialize, Clone, Debug)]

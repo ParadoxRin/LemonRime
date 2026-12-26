@@ -10,6 +10,8 @@ interface CandidatePreviewProps {
   activeSchemaId?: string;
   isPinned?: boolean;
   onTogglePin?: () => void;
+  previewEnv?: 'light' | 'dark';
+  onPreviewEnvChange?: (env: 'light' | 'dark') => void;
 }
 
 function hexToRgba(hex: string, alpha: number): string {
@@ -31,12 +33,21 @@ export const CandidatePreview: React.FC<CandidatePreviewProps> = ({
   activeSchemaId,
   isPinned = false,
   onTogglePin,
+  previewEnv: controlledEnv,
+  onPreviewEnvChange,
 }) => {
-  const [previewEnv, setPreviewEnv] = useState<'light' | 'dark'>('dark');
+  const [internalEnv, setInternalEnv] = useState<'light' | 'dark'>('light');
   const [hilitedIdx, setHilitedIdx] = useState<number>(0);
   const [hoveredIdx, setHoveredIdx] = useState<number | null>(null);
   const [liveTestInput, setLiveTestInput] = useState<string>('');
+  const previewEnv = controlledEnv ?? internalEnv;
   const isDarkPreview = previewEnv === 'dark';
+
+  const handleToggleEnv = () => {
+    const next: 'light' | 'dark' = isDarkPreview ? 'light' : 'dark';
+    setInternalEnv(next);
+    onPreviewEnvChange?.(next);
+  };
 
   const currentScheme: ColorSchemeItem =
     (isDarkPreview && darkScheme ? darkScheme : activeScheme) || {
@@ -225,7 +236,7 @@ export const CandidatePreview: React.FC<CandidatePreviewProps> = ({
           )}
           <button
             type="button"
-            onClick={() => setPreviewEnv((m) => (m === 'light' ? 'dark' : 'light'))}
+            onClick={handleToggleEnv}
             className="win11-btn"
           >
             {isDarkPreview ? <Sun size={12} /> : <Moon size={12} />}
