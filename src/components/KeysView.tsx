@@ -1,7 +1,7 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { KeyBindingsConfig, SchemaItem, CustomPunctRule } from '../types';
 import { CustomPunctCard } from './CustomPunctCard';
-import { Keyboard, ArrowUpDown, Check, SlidersHorizontal, X, Radio } from 'lucide-react';
+import { Keyboard, ArrowUpDown, Check, SlidersHorizontal, X, Radio, Command, Hash } from 'lucide-react';
 
 interface KeysViewProps {
   keyBindings: KeyBindingsConfig;
@@ -132,15 +132,33 @@ export const KeysView: React.FC<KeysViewProps> = ({
     { id: 'comma_period', label: '逗号 , / 句号 .', desc: '最常用的中文翻页习惯，手不离主键区' },
     { id: 'minus_equal', label: '减号 - / 等号 =', desc: '传统五笔与 Rime 默认翻页键' },
     { id: 'bracket', label: '方括号 [ / ]', desc: '适合逗号句号需要直接上屏标点的场景' },
-    { id: 'pageup_down', label: 'PageUp / PageDown', desc: '方向区独立翻页键（系统原生始终可用）' },
   ];
 
   const switcherPresets = [
-    { id: 'Control+grave', label: 'Ctrl + `', desc: '万象与 Rime 默认状态面板快捷键' },
-    { id: 'F4', label: 'F4', desc: '经典一键呼出（注意与部分软件快捷键冲突）' },
-    { id: 'Control+Shift+grave', label: 'Ctrl + Shift + `', desc: '更防误触的组合键' },
-    { id: 'Alt+grave', label: 'Alt + `', desc: '单手便捷组合键' },
+    { id: 'Control+grave', label: 'Ctrl + `', desc: '默认组合键' },
+    { id: 'F4', label: 'F4', desc: '一键呼出' },
+    { id: 'Control+Shift+grave', label: 'Ctrl + Shift + `', desc: '防误触组合' },
+    { id: 'Alt+grave', label: 'Alt + `', desc: '单手组合键' },
   ];
+
+  const wanxiangHotkeyItems = [
+    { id: 'english_chinese', key: 'Ctrl + E', desc: '切换英译中注释' },
+    { id: 'tone_hint', key: 'Ctrl + A', desc: '切换候选声调注释' },
+    { id: 'tone_display', key: 'Ctrl + S', desc: '切换编码区声调显示' },
+    { id: 'super_tips', key: 'Ctrl + T', desc: '切换超级提示' },
+    { id: 'charset_filter', key: 'Ctrl + G', desc: '切换大/小字集过滤' },
+    { id: 's2t', key: 'Ctrl + Shift + 4', desc: '快速切换简/繁体' },
+    { id: 'ascii_punct', key: 'Ctrl + Shift + 3', desc: '快速切换中/英标点' },
+    { id: 'tab_syllable', key: 'Tab', desc: '编码区按音节右移光标' },
+    { id: 'ctrl_w_delete', key: 'Ctrl + W', desc: '删除光标前一个词' },
+    { id: 'super_sequence', key: 'Ctrl + J / K / P / L', desc: '候选词前移 / 后移 / 置顶 / 还原' },
+  ];
+
+  const disabledWxHotkeys = keyBindings.disabled_wanxiang_hotkeys || [];
+  const enabledWxCount = wanxiangHotkeyItems.length - disabledWxHotkeys.length;
+  const customRecordedHotkeys = currentSwitcherKeys.filter(
+    (k) => !switcherPresets.some((p) => p.id === k)
+  );
 
   const selectStyle: React.CSSProperties = {
     width: '100%',
@@ -220,10 +238,6 @@ export const KeysView: React.FC<KeysViewProps> = ({
             2. 翻页、选词与音节分隔
           </span>
         </div>
-        <div style={{ fontSize: '12px', color: 'var(--text-muted)', marginBottom: '14px' }}>
-          勾选需要的候选翻页键，未勾选的旧绑定会在保存时自动清除。
-        </div>
-
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(230px, 1fr))', gap: '10px', marginBottom: '14px' }}>
           {pagePresets.map((p) => {
             const active = (keyBindings.page_up_down_keys || []).includes(p.id);
@@ -304,159 +318,215 @@ export const KeysView: React.FC<KeysViewProps> = ({
         </div>
       </div>
 
-      {/* 3. 中频：状态面板快捷键与显示样式 */}
+      {/* 3. 万象内置组合快捷键 */}
       <div className="glass-panel" style={{ padding: '20px', borderRadius: '8px' }}>
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '10px', marginBottom: '4px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '10px', marginBottom: '12px' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <SlidersHorizontal size={17} color="var(--accent)" />
+            <Command size={17} color="var(--accent)" />
             <span style={{ fontSize: '15px', fontWeight: 700, color: 'var(--text-main)' }}>
-              3. 状态面板快捷键与菜单样式
+              3. 万象内置组合快捷键（已启用 {enabledWxCount} / {wanxiangHotkeyItems.length}）
             </span>
           </div>
           <div style={{ display: 'flex', gap: '6px' }}>
-            <button type="button" className="win11-btn" onClick={() => setIsRecording((v) => !v)}>
-              <Radio size={13} />
-              <span>{isRecording ? '取消录制' : '录制自定义热键'}</span>
+            <button
+              type="button"
+              className="win11-btn"
+              onClick={() => updateKb({ disabled_wanxiang_hotkeys: [] })}
+            >
+              全部启用
             </button>
-            <button type="button" className="win11-btn" onClick={() => updateKb({ switcher_hotkeys: [] })}>
-              全部清空
+            <button
+              type="button"
+              className="win11-btn"
+              onClick={() => updateKb({ disabled_wanxiang_hotkeys: wanxiangHotkeyItems.map((i) => i.id) })}
+            >
+              全部关闭
             </button>
           </div>
         </div>
-        <div style={{ fontSize: '12px', color: 'var(--text-muted)', marginBottom: '12px' }}>
-          呼出「万象状态面板」的热键，用于打字时临时切换简繁、标点或预测模式。
-        </div>
 
-        {isRecording && (
-          <div
-            ref={recordInputRef}
-            tabIndex={0}
-            onKeyDown={handleKeyDownRecord}
-            style={{
-              marginBottom: '12px',
-              padding: '12px',
-              borderRadius: '6px',
-              backgroundColor: 'var(--bg-tertiary)',
-              border: '1px solid var(--accent)',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              gap: '10px',
-              outline: 'none',
-            }}
-          >
-            <span style={{ fontSize: '12.5px', color: 'var(--text-main)' }}>
-              {recordedKeysDisplay.length > 0
-                ? `已捕获：${recordedKeysDisplay.join(' + ')}（${recordedHotkey || '请再按一个主键'}）`
-                : '请直接按下你想要的组合键（例如 Ctrl + Shift + M）...'}
-            </span>
-            {recordedHotkey && (
-              <button type="button" className="btn-primary" style={{ height: '28px', padding: '0 12px', fontSize: '12px', cursor: 'pointer' }} onClick={handleConfirmRecorded}>
-                添加到列表
-              </button>
-            )}
-          </div>
-        )}
-
-        {/* 当前已绑定标签 */}
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', marginBottom: '12px' }}>
-          {currentSwitcherKeys.length === 0 ? (
-            <span style={{ fontSize: '12px', color: 'var(--text-dim)' }}>当前未设置任何状态面板快捷键</span>
-          ) : (
-            currentSwitcherKeys.map((hk) => (
-              <span
-                key={hk}
-                className="mono"
-                style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '6px',
-                  padding: '3px 8px',
-                  borderRadius: '4px',
-                  backgroundColor: 'var(--accent-glow)',
-                  border: '1px solid var(--border-accent)',
-                  color: 'var(--text-main)',
-                  fontSize: '12px',
-                }}
-              >
-                {hk}
-                <X size={12} style={{ cursor: 'pointer' }} onClick={() => updateKb({ switcher_hotkeys: currentSwitcherKeys.filter((k) => k !== hk) })} />
-              </span>
-            ))
-          )}
-        </div>
-
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: '8px', marginBottom: '12px' }}>
-          {switcherPresets.map((p) => {
-            const active = currentSwitcherKeys.includes(p.id);
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(230px, 1fr))', gap: '8px' }}>
+          {wanxiangHotkeyItems.map((item) => {
+            const enabled = !disabledWxHotkeys.includes(item.id);
             return (
-              <button
-                key={p.id}
-                type="button"
-                onClick={() => toggleSwitcherKey(p.id)}
+              <label
+                key={item.id}
                 style={{
                   display: 'flex',
                   alignItems: 'center',
-                  gap: '8px',
+                  gap: '9px',
                   padding: '8px 10px',
                   borderRadius: '6px',
-                  backgroundColor: active ? 'var(--accent-glow)' : 'var(--bg-tertiary)',
-                  border: active ? '1px solid var(--accent)' : '1px solid var(--border)',
+                  backgroundColor: enabled ? 'var(--accent-glow)' : 'var(--bg-tertiary)',
+                  border: enabled ? '1px solid var(--accent)' : '1px solid var(--border)',
                   cursor: 'pointer',
-                  textAlign: 'left',
                 }}
               >
-                <span className="mono" style={{ fontSize: '12px', fontWeight: 700, color: 'var(--text-main)' }}>{p.label}</span>
-                <span style={{ fontSize: '11px', color: 'var(--text-dim)' }}>{p.desc}</span>
-              </button>
+                <input
+                  type="checkbox"
+                  checked={enabled}
+                  onChange={(e) => {
+                    const next = e.target.checked
+                      ? disabledWxHotkeys.filter((x) => x !== item.id)
+                      : [...disabledWxHotkeys, item.id];
+                    updateKb({ disabled_wanxiang_hotkeys: next });
+                  }}
+                  style={{ width: '15px', height: '15px', accentColor: 'var(--accent)', flexShrink: 0 }}
+                />
+                <div style={{ minWidth: 0 }}>
+                  <div className="mono" style={{ fontSize: '12px', fontWeight: 700, color: 'var(--text-main)' }}>
+                    {item.key}
+                  </div>
+                  <div style={{ fontSize: '11px', color: 'var(--text-dim)', marginTop: '1px' }}>{item.desc}</div>
+                </div>
+              </label>
             );
           })}
         </div>
-
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '20px', paddingTop: '10px', borderTop: '1px solid var(--border)', fontSize: '12.5px', color: 'var(--text-muted)' }}>
-          <label style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', cursor: 'pointer' }}>
-            <input
-              type="checkbox"
-              checked={keyBindings.switcher_fold_options ?? true}
-              onChange={(e) => updateKb({ switcher_fold_options: e.target.checked })}
-            />
-            折叠显示状态面板开关（单方案建议关闭以直接展开全部开关）
-          </label>
-          <label style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', cursor: 'pointer' }}>
-            <input
-              type="checkbox"
-              checked={keyBindings.switcher_abbreviate_options ?? true}
-              onChange={(e) => updateKb({ switcher_abbreviate_options: e.target.checked })}
-            />
-            折叠时缩写开关名称
-          </label>
-        </div>
-
-        {/* 万象内置常用快捷切换键速查（只读，默认收起） */}
-        <details style={{ marginTop: '12px', paddingTop: '10px', borderTop: '1px solid var(--border)' }}>
-          <summary style={{ cursor: 'pointer', fontSize: '12px', fontWeight: 600, color: 'var(--text-muted)', userSelect: 'none' }}>
-            查看万象内置组合快捷键速查（只读参考）
-          </summary>
-          <div style={{ marginTop: '8px', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '6px', fontSize: '12px', color: 'var(--text-dim)' }}>
-            <div><code className="mono">Ctrl + E</code>：切换英译中注释</div>
-            <div><code className="mono">Ctrl + A</code>：切换候选声调注释</div>
-            <div><code className="mono">Ctrl + S</code>：切换编码区声调显示</div>
-            <div><code className="mono">Ctrl + T</code>：切换超级提示</div>
-            <div><code className="mono">Ctrl + G</code>：切换大/小字集过滤</div>
-            <div><code className="mono">Ctrl + Shift + 4</code>：快速切换简/繁体</div>
-            <div><code className="mono">Ctrl + Shift + 3</code>：快速切换中/英标点</div>
-            <div><code className="mono">Tab</code>：编码区按音节右移光标</div>
-            <div><code className="mono">Ctrl + W</code>：删除光标前一个词</div>
-            <div><code className="mono">Ctrl + J / K / P / L</code>：候选词左移 / 右移 / 置顶 / 还原</div>
-          </div>
-        </details>
       </div>
 
-      {/* 4. 低频：自定义标点符号映射（默认收起） */}
+      {/* 4. 低频：状态面板热键与菜单样式（默认收起） */}
+      <details className="glass-panel" style={{ padding: '16px 20px', borderRadius: '8px' }}>
+        <summary style={{ cursor: 'pointer', fontSize: '14px', fontWeight: 700, color: 'var(--text-main)', userSelect: 'none' }}>
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', verticalAlign: 'middle' }}>
+            <SlidersHorizontal size={15} color="var(--accent)" />
+            <span>
+              4. 状态面板热键与菜单样式（{currentSwitcherKeys.length > 0 ? `已绑 ${currentSwitcherKeys.length} 个` : '未绑定'}）
+            </span>
+          </span>
+        </summary>
+
+        <div style={{ marginTop: '14px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px' }}>
+            <span style={{ fontSize: '12px', color: 'var(--text-muted)' }}>呼出热键（可多选或清空禁用）</span>
+            <div style={{ display: 'flex', gap: '6px' }}>
+              <button type="button" className="win11-btn" onClick={() => setIsRecording((v) => !v)}>
+                <Radio size={13} />
+                <span>{isRecording ? '取消录制' : '录制热键'}</span>
+              </button>
+              {currentSwitcherKeys.length > 0 && (
+                <button type="button" className="win11-btn" onClick={() => updateKb({ switcher_hotkeys: [] })}>
+                  清空
+                </button>
+              )}
+            </div>
+          </div>
+
+          {isRecording && (
+            <div
+              ref={recordInputRef}
+              tabIndex={0}
+              onKeyDown={handleKeyDownRecord}
+              style={{
+                padding: '10px 12px',
+                borderRadius: '6px',
+                backgroundColor: 'var(--bg-tertiary)',
+                border: '1px solid var(--accent)',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: '10px',
+                outline: 'none',
+              }}
+            >
+              <span style={{ fontSize: '12.5px', color: 'var(--text-main)' }}>
+                {recordedKeysDisplay.length > 0
+                  ? `已捕获：${recordedKeysDisplay.join(' + ')}（${recordedHotkey || '请再按一个主键'}）`
+                  : '请直接按下组合键（例如 Ctrl + Shift + M）...'}
+              </span>
+              {recordedHotkey && (
+                <button type="button" className="btn-primary" style={{ height: '28px', padding: '0 12px', fontSize: '12px', cursor: 'pointer' }} onClick={handleConfirmRecorded}>
+                  添加
+                </button>
+              )}
+            </div>
+          )}
+
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: '8px' }}>
+            {switcherPresets.map((p) => {
+              const active = currentSwitcherKeys.includes(p.id);
+              return (
+                <button
+                  key={p.id}
+                  type="button"
+                  onClick={() => toggleSwitcherKey(p.id)}
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: '8px',
+                    padding: '8px 10px',
+                    borderRadius: '6px',
+                    backgroundColor: active ? 'var(--accent-glow)' : 'var(--bg-tertiary)',
+                    border: active ? '1px solid var(--accent)' : '1px solid var(--border)',
+                    cursor: 'pointer',
+                    textAlign: 'left',
+                  }}
+                >
+                  <span className="mono" style={{ fontSize: '12px', fontWeight: 700, color: active ? 'var(--accent)' : 'var(--text-main)' }}>{p.label}</span>
+                  <span style={{ fontSize: '11px', color: 'var(--text-dim)' }}>{p.desc}</span>
+                </button>
+              );
+            })}
+          </div>
+
+          {customRecordedHotkeys.length > 0 && (
+            <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '6px' }}>
+              <span style={{ fontSize: '11.5px', color: 'var(--text-dim)' }}>已录制：</span>
+              {customRecordedHotkeys.map((hk) => (
+                <span
+                  key={hk}
+                  className="mono"
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '5px',
+                    padding: '3px 8px',
+                    borderRadius: '4px',
+                    backgroundColor: 'var(--accent-glow)',
+                    border: '1px solid var(--border-accent)',
+                    color: 'var(--text-main)',
+                    fontSize: '12px',
+                  }}
+                >
+                  {hk}
+                  <X size={12} style={{ cursor: 'pointer' }} onClick={() => updateKb({ switcher_hotkeys: currentSwitcherKeys.filter((k) => k !== hk) })} />
+                </span>
+              ))}
+            </div>
+          )}
+
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '20px', paddingTop: '10px', borderTop: '1px solid var(--border)', fontSize: '12.5px', color: 'var(--text-main)' }}>
+            <label style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', cursor: 'pointer' }}>
+              <input
+                type="checkbox"
+                checked={keyBindings.switcher_fold_options ?? true}
+                onChange={(e) => updateKb({ switcher_fold_options: e.target.checked })}
+                style={{ width: '15px', height: '15px', accentColor: 'var(--accent)' }}
+              />
+              折叠显示状态面板开关
+            </label>
+            <label style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', cursor: 'pointer' }}>
+              <input
+                type="checkbox"
+                checked={keyBindings.switcher_abbreviate_options ?? true}
+                onChange={(e) => updateKb({ switcher_abbreviate_options: e.target.checked })}
+                style={{ width: '15px', height: '15px', accentColor: 'var(--accent)' }}
+              />
+              折叠时缩写开关名称
+            </label>
+          </div>
+        </div>
+      </details>
+
+      {/* 5. 低频：自定义标点符号映射（默认收起） */}
       {onCustomPunctRulesChange && (
         <details className="glass-panel" style={{ padding: '16px 20px', borderRadius: '8px' }}>
           <summary style={{ cursor: 'pointer', fontSize: '14px', fontWeight: 700, color: 'var(--text-main)', userSelect: 'none' }}>
-            4. 自定义标点符号映射（已配置 {customPunctRules.length} 条）
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', verticalAlign: 'middle' }}>
+              <Hash size={15} color="var(--accent)" />
+              <span>5. 自定义标点符号映射（已配置 {customPunctRules.length} 条）</span>
+            </span>
           </summary>
           <div style={{ marginTop: '14px' }}>
             <CustomPunctCard rules={customPunctRules} onChange={onCustomPunctRulesChange} />

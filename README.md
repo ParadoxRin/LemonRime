@@ -1,8 +1,10 @@
 ## 📄 开源许可与致谢
 
+[![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](./LICENSE)
+
 - 非常感谢harry10086的开源，久旱逢甘霖了，况且一时半会儿没那么多钱用付费模型，一半ai一半手搓吧
 - 暂时没有制作Debian/Arch版本的想法，不过核心是rust移植起来应该比较方便
-- 本项目基于 [harry10086/WeaselTune](https://github.com/harry10086/WeaselTune) 二次开发，沿用原仓库开源协议（详见 `LICENSE`）。
+- 本项目基于 [harry10086/WeaselTune](https://github.com/harry10086/WeaselTune) 二次开发，采用 **GNU General Public License v3.0 (GPL-3.0)** 开源协议，详见根目录 [LICENSE](./LICENSE)。
 - 感谢 [Rime / 小狼毫 (Weasel)](https://github.com/rime/weasel) 与 [万象拼音 (rime-wanxiang)](https://github.com/amzxyz/rime-wanxiang)。
 
 # WeaselTune (Win11 万象拼音定制版)
@@ -17,14 +19,16 @@ p.s.这个软件还是选择了更改Rime的.yaml文件的方案，不过是定�
 
 ---
 
-## 📦 一键安装（推荐）
-p.s.安装包比较大，（主要是做预测的Octagram语法语言模型，精简掉的话大约是40mib，不想提供联网功能，嫌占用多在设置里面关掉就可以），因此Windows Defender 实时扫描 + SmartScreen 校验会占用比较久的时间，9700x的话在5秒内是可以打开的，如果我要做那种快速打开的的话就应该是引导程序以及外挂.bin数据包，但是那样子比较麻烦就没做
+## 📦 一键安装（推荐 · 约 39 MB 轻量安装包）
+
+现已将 366 MB 的 Octagram 语法语言模型移出安装包，安装包体积缩小至 **38.93 MB**，双击基本秒开。语言模型默认不启用，如需长句整句预测，安装后在 WeaselTune「词库与特性」里点击 **「下载并启用」** 即可自动流式下载并完成部署。
 
 前往 [Releases](https://github.com/ParadoxRin/WeaselTune/releases/tag/v1.0.0-win11) 下载 `Rime-Wanxiang-Win11-Setup.exe` 双击运行，即可自动完成全套部署：
 
 - **小狼毫输入法 `Weasel 0.18.0`**：静默安装并注册 Windows TSF 输入法。
-- **万象拼音 `Base v18.4.2` + 全量词库 + 语法模型**：内置 18 个官方词库表与 `wanxiang-lts-zh-hans.gram` Octagram 上下文语言模型。
-- **离线控制面板 `WeaselTune`**：装完即可在开始菜单打开，关闭窗口即彻底退出，无后台常驻进程。
+- **万象拼音 `Base` + 最新官方词库**：内置 18 个官方词库表，语言模型支持在控制面板内按需一键下载部署。
+- **Win11 微软拼音明/暗双皮肤 + 现代任务栏图标**：像素级对齐同心圆角、独立候选格间距、灰度抗锯齿，附带低饱和 70% 透明圆角「中」/「EN」图标。
+- **控制面板 `WeaselTune`**：装完即可在开始菜单打开，关闭窗口即彻底退出，无后台常驻进程。
 - **完整卸载程序**：在 Windows **设置 → 应用 → 已安装的应用** 中搜索 **`WeaselTune`** 即可卸载，一键停止服务、静默卸载小狼毫、清除快捷方式，并可选彻底删除 `%APPDATA%\Rime`。
 
 ---
@@ -41,10 +45,10 @@ p.s.安装包比较大，（主要是做预测的Octagram语法语言模型，�
    - 适配「系统保留 Rime + ENG 两个输入法」的 macOS 风格习惯，Rime 内部不再因切换终端、IDE 等窗口而意外跳转英文。
 
 3. **全量小狼毫 0.18 与万象模块可视化配置**：
-   - 完整覆盖小狼毫 43 项 `style` / `style/layout` 参数与万象拼音 34 个功能模块。
-   - **词库与特性**：可视化管理 Octagram 语法模型、`user_predict` 预测模式、常用开关、官方 14 个主词典子表勾选挂载、折叠式模糊音与快捷指令开关。
-   - **中英文与按键**：精细配置 `Shift_L` / `Shift_R` / `Caps_Lock` 行为、翻页键（完整覆写 `key_binder/bindings` 杜绝残留）、选词键与 `switcher/hotkeys`。
-   - **自定义短语**：兼容读取与编辑万象原生 `custom_phrase.dict.yaml`。
+   - **外观与渲染**：重做为 6 个逻辑清晰的 Win11 Fluent 分组，完整覆盖 48 项小狼毫 `style` / `style/layout` 参数（含 `mark_text`、`hilite_padding_x/y`、`shadow_color` 8 位透明通道、`hilited_label_color` 等）；字体库仅枚举本机真实已安装字体（`HKLM` + `HKCU`）。
+   - **词库与特性**：支持 Octagram 语法模型按需下载与自动部署、`user_predict` 预测模式、常用开关、官方 14 个主词典子表勾选挂载、折叠式模糊音与快捷指令开关。
+   - **中英文与按键**：精细配置 `Shift_L` / `Shift_R` / `Caps_Lock` 行为、翻页键（完整覆写 `key_binder/bindings` 杜绝残留）、10 组万象内置组合快捷键独立开关，以及折叠式状态面板热键与标点映射。
+   - **自定义短语**：聚焦万象原生 `custom_phrase.dict.yaml` 增删改查。
 
 ---
 

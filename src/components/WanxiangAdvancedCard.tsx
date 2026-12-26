@@ -81,10 +81,11 @@ export const WanxiangAdvancedCard: React.FC<WanxiangAdvancedCardProps> = ({ valu
             <div style={{ fontSize: '15px', fontWeight: 700 }}>
               万象高级模块全量配置（预测细项 / 简码 / 日期格式 / 12 个扩展模块）
             </div>
-            <div style={{ fontSize: '12px', color: 'var(--text-dim)', marginTop: '2px' }}>
-              覆盖万象 v18 全部高级参数，留空项默认继承万象官方配置
-              {overriddenCount > 0 ? ` · 已自定义 ${overriddenCount} 个扩展模块` : ''}
-            </div>
+            {overriddenCount > 0 && (
+              <div style={{ fontSize: '12px', color: 'var(--text-dim)', marginTop: '2px' }}>
+                已自定义 {overriddenCount} 个扩展模块
+              </div>
+            )}
           </div>
         </div>
         {expanded ? <ChevronDown size={18} /> : <ChevronRight size={18} />}

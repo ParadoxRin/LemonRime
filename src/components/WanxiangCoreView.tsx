@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { invoke } from '@tauri-apps/api/core';
+import { listen } from '@tauri-apps/api/event';
 import {
   FuzzyPinyinConfig,
   RimeIceToggles,
@@ -9,7 +10,7 @@ import {
 } from '../types';
 import { WanxiangQuickCmdsCard } from './WanxiangQuickCmdsCard';
 import { WanxiangAdvancedCard } from './WanxiangAdvancedCard';
-import { Cpu, SlidersHorizontal, Database, Sparkles, FolderOpen } from 'lucide-react';
+import { Cpu, SlidersHorizontal, Database, Sparkles, FolderOpen, Download, AlertCircle, Terminal } from 'lucide-react';
 
 interface WanxiangCoreViewProps {
   fuzzy: FuzzyPinyinConfig;
@@ -20,6 +21,7 @@ interface WanxiangCoreViewProps {
   onFuzzyChange: (fuzzy: FuzzyPinyinConfig) => void;
   onTogglesChange: (toggles: RimeIceToggles) => void;
   onWanxiangAdvancedChange: (next: WanxiangAdvancedConfig) => void;
+  onGrammarDownloadedAndEnable?: (nextToggles: RimeIceToggles) => Promise<void> | void;
 }
 
 export const WanxiangCoreView: React.FC<WanxiangCoreViewProps> = ({
@@ -31,9 +33,13 @@ export const WanxiangCoreView: React.FC<WanxiangCoreViewProps> = ({
   onFuzzyChange,
   onTogglesChange,
   onWanxiangAdvancedChange,
+  onGrammarDownloadedAndEnable,
 }) => {
   const [mountsInfo, setMountsInfo] = useState<SchemaDictMountsInfo | null>(null);
   const [togglingTable, setTogglingTable] = useState<string | null>(null);
+  const [downloadingGrammar, setDownloadingGrammar] = useState(false);
+  const [grammarProgress, setGrammarProgress] = useState<{ percent: number; message: string } | null>(null);
+  const [grammarError, setGrammarError] = useState<string | null>(null);
 
   const loadMounts = async () => {
     if (!userDir) return;
@@ -72,6 +78,71 @@ export const WanxiangCoreView: React.FC<WanxiangCoreViewProps> = ({
 
   const updateToggles = (patch: Partial<RimeIceToggles>) => onTogglesChange({ ...toggles, ...patch });
   const updateFuzzy = (patch: Partial<FuzzyPinyinConfig>) => onFuzzyChange({ ...fuzzy, ...patch });
+
+  useEffect(() => {
+    let unlisten: (() => void) | null = null;
+    listen<{ item_id?: string; percent?: number; message?: string }>('schema-install-progress', (event) => {
+      const p = event.payload;
+      if (p && p.item_id === 'wanxiang_grammar') {
+        setGrammarProgress({
+          percent: Math.max(0, Math.min(100, Math.round(p.percent ?? 0))),
+          message: p.message || '正在下载语言模型...',
+        });
+      }
+    })
+      .then((fn) => {
+        unlisten = fn;
+      })
+      .catch(() => {});
+    return () => {
+      if (unlisten) unlisten();
+    };
+  }, []);
+
+  const handleToggleGrammar = async (nextEnabled: boolean) => {
+    if (downloadingGrammar) return;
+    setGrammarError(null);
+    if (!nextEnabled) {
+      updateToggles({ enable_grammar: false });
+      return;
+    }
+    if (availableGrammarModels.length > 0) {
+      updateToggles({
+        enable_grammar: true,
+        grammar_model: toggles.grammar_model || availableGrammarModels[0].name,
+      });
+      return;
+    }
+    // 本地尚无 .gram 文件：按需下载并自动启用与部署
+    setDownloadingGrammar(true);
+    setGrammarProgress({ percent: 0, message: '正在连接 GitHub 下载 wanxiang-lts-zh-hans.gram...' });
+    try {
+      await invoke('install_or_update_schema', {
+        userDir: userDir || '',
+        itemId: 'wanxiang_grammar',
+        variantId: null,
+        mirrorPrefix: null,
+        autoDeploy: false,
+        cleanOthers: false,
+      });
+      const nextToggles: RimeIceToggles = {
+        ...toggles,
+        enable_grammar: true,
+        grammar_model: 'wanxiang-lts-zh-hans',
+      };
+      onTogglesChange(nextToggles);
+      setGrammarProgress({ percent: 100, message: '下载完成，正在写入配置并重新部署...' });
+      if (onGrammarDownloadedAndEnable) {
+        await onGrammarDownloadedAndEnable(nextToggles);
+      }
+      setGrammarProgress(null);
+    } catch (err: any) {
+      setGrammarError(`下载失败：${typeof err === 'string' ? err : err?.message || '请检查网络连接'}`);
+      setGrammarProgress(null);
+    } finally {
+      setDownloadingGrammar(false);
+    }
+  };
 
   const switchItems: Array<{ key: keyof RimeIceToggles; title: string; desc: string }> = [
     { key: 'enable_user_dict', title: '动态自动调频', desc: '根据个人常用词自动提升候选顺位（推荐开启）' },
@@ -126,20 +197,71 @@ export const WanxiangCoreView: React.FC<WanxiangCoreViewProps> = ({
                   Octagram 上下文语言模型（.gram）
                 </div>
                 <div style={{ fontSize: '11.5px', color: 'var(--text-dim)', marginTop: '2px' }}>
-                  {availableGrammarModels.length > 0
-                    ? `已检测到本地模型：${availableGrammarModels.map((m) => `${m.filename} (${m.size_formatted})`).join(' / ')}`
-                    : '未检测到本地 .gram 文件'}
+                  {downloadingGrammar
+                    ? grammarProgress?.message || '正在下载语言模型...'
+                    : availableGrammarModels.length > 0
+                      ? `已就绪：${availableGrammarModels.map((m) => `${m.filename} (${m.size_formatted})`).join(' / ')}`
+                      : '未下载（开启后将自动按需下载约 366 MB 语言模型并部署）'}
                 </div>
               </div>
-              <label className="toggle-switch">
-                <input
-                  type="checkbox"
-                  checked={Boolean(toggles.enable_grammar)}
-                  onChange={(e) => updateToggles({ enable_grammar: e.target.checked })}
-                />
-                <span className="slider"></span>
-              </label>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexShrink: 0 }}>
+                {availableGrammarModels.length === 0 && !downloadingGrammar && (
+                  <button
+                    type="button"
+                    className="btn-primary"
+                    onClick={() => handleToggleGrammar(true)}
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '6px',
+                      height: '28px',
+                      padding: '0 12px',
+                      fontSize: '12px',
+                      cursor: 'pointer',
+                    }}
+                  >
+                    <Download size={13} />
+                    <span>下载并启用</span>
+                  </button>
+                )}
+                <label className="toggle-switch">
+                  <input
+                    type="checkbox"
+                    disabled={downloadingGrammar}
+                    checked={Boolean(toggles.enable_grammar) || downloadingGrammar}
+                    onChange={(e) => handleToggleGrammar(e.target.checked)}
+                  />
+                  <span className="slider" />
+                </label>
+              </div>
             </div>
+
+            {downloadingGrammar && grammarProgress && (
+              <div style={{ marginTop: '10px', display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: '11.5px', color: 'var(--accent)' }}>
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+                    <Download size={13} /> {grammarProgress.message}
+                  </span>
+                  <span className="mono">{grammarProgress.percent}%</span>
+                </div>
+                <div style={{ width: '100%', height: '6px', borderRadius: '3px', backgroundColor: 'var(--bg-elevated)', overflow: 'hidden' }}>
+                  <div
+                    style={{
+                      width: `${grammarProgress.percent}%`,
+                      height: '100%',
+                      backgroundColor: 'var(--accent)',
+                      transition: 'width 0.2s ease',
+                    }}
+                  />
+                </div>
+              </div>
+            )}
+
+            {grammarError && (
+              <div style={{ marginTop: '8px', display: 'flex', alignItems: 'center', gap: '6px', fontSize: '12px', color: 'var(--accent-rose)' }}>
+                <AlertCircle size={13} /> {grammarError}
+              </div>
+            )}
 
             {toggles.enable_grammar && (
               <div style={{ marginTop: '12px', paddingTop: '10px', borderTop: '1px solid var(--border)', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '10px' }}>
@@ -348,7 +470,10 @@ export const WanxiangCoreView: React.FC<WanxiangCoreViewProps> = ({
       {/* 5. 低频：快捷指令触发键与万象高级模块（默认收起） */}
       <details className="glass-panel" style={{ padding: '16px 20px', borderRadius: '8px' }}>
         <summary style={{ cursor: 'pointer', fontSize: '14px', fontWeight: 700, color: 'var(--text-main)', userSelect: 'none' }}>
-          5. 快捷指令开关与万象高级模块
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', verticalAlign: 'middle' }}>
+            <Terminal size={15} color="var(--accent)" />
+            <span>5. 快捷指令开关与万象高级模块</span>
+          </span>
         </summary>
         <div style={{ marginTop: '14px', display: 'flex', flexDirection: 'column', gap: '14px' }}>
           <WanxiangQuickCmdsCard value={wanxiangAdvanced} onChange={onWanxiangAdvancedChange} />

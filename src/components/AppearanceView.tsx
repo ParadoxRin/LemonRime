@@ -5,10 +5,9 @@ import {
   Palette,
   Layout,
   Type,
-  Square,
-  Check,
-  Pipette,
+  Sliders,
   Monitor,
+  Check,
   Search,
   ChevronDown,
   ChevronUp,
@@ -16,13 +15,12 @@ import {
   Plus,
   X,
   FileCode,
-  Sliders,
   CheckCircle2,
   AlertCircle,
-  Sparkles,
   Download,
   Copy,
   Trash2,
+  Square,
 } from 'lucide-react';
 import { invoke } from '@tauri-apps/api/core';
 
@@ -36,6 +34,50 @@ interface AppearanceViewProps {
   onSchemeChange: (updatedScheme: ColorSchemeItem) => void;
   onSchemeDelete?: (schemeId: string) => void;
 }
+
+const fieldLabelStyle: React.CSSProperties = {
+  fontSize: '12px',
+  fontWeight: 600,
+  color: 'var(--text-muted)',
+  marginBottom: '6px',
+};
+
+const selectStyle: React.CSSProperties = {
+  width: '100%',
+  height: '32px',
+  padding: '0 28px 0 10px',
+  borderRadius: '6px',
+  border: '1px solid var(--border)',
+  backgroundColor: 'var(--bg-elevated)',
+  color: 'var(--text-main)',
+  fontSize: '12.5px',
+  fontWeight: 500,
+  outline: 'none',
+};
+
+const numInputStyle: React.CSSProperties = {
+  width: '100%',
+  height: '32px',
+  padding: '0 10px',
+  borderRadius: '6px',
+  border: '1px solid var(--border)',
+  backgroundColor: 'var(--bg-elevated)',
+  color: 'var(--text-main)',
+  fontSize: '12.5px',
+  outline: 'none',
+  boxSizing: 'border-box',
+};
+
+const settingRowStyle: React.CSSProperties = {
+  display: 'flex',
+  alignItems: 'center',
+  justifyContent: 'space-between',
+  gap: '14px',
+  padding: '10px 12px',
+  borderRadius: '6px',
+  backgroundColor: 'var(--bg-tertiary)',
+  border: '1px solid var(--border)',
+};
 
 export const AppearanceView: React.FC<AppearanceViewProps> = ({
   styleConfig,
@@ -53,37 +95,31 @@ export const AppearanceView: React.FC<AppearanceViewProps> = ({
   const [resetToast, setResetToast] = useState(false);
   const [successToast, setSuccessToast] = useState<string | null>(null);
 
-  // 皮肤导出与测试输入框状态
   const [showExportModal, setShowExportModal] = useState(false);
   const [exportedYaml, setExportedYaml] = useState('');
   const [copiedToast, setCopiedToast] = useState(false);
-  const [testInputText, setTestInputText] = useState('');
   const [confirmDeleteSchemeId, setConfirmDeleteSchemeId] = useState<string | null>(null);
   const [isPreviewPinned, setIsPreviewPinned] = useState(true);
 
-  // 新建/导入皮肤弹窗状态
   const [showNewModal, setShowNewModal] = useState(false);
   const [modalMode, setModalMode] = useState<'yaml' | 'manual'>('yaml');
-
-  // YAML 导入模式状态
   const [yamlText, setYamlText] = useState('');
   const [yamlError, setYamlError] = useState<string | null>(null);
   const [parsedPreview, setParsedPreview] = useState<ColorSchemeItem | null>(null);
 
-  // 手动调色模式状态
   const [manualName, setManualName] = useState('');
   const [manualId, setManualId] = useState('');
   const [manualAuthor, setManualAuthor] = useState('');
-  const [manualFormat, setManualFormat] = useState<'argb' | 'rgba' | 'abgr'>('argb');
+  const [manualFormat, setManualFormat] = useState<'argb' | 'rgba' | 'abgr'>('abgr');
   const [manualColors, setManualColors] = useState({
-    back_color: '#F4F9F1',
-    text_color: '#4D7C0F',
-    candidate_text_color: '#1A2E05',
-    hilited_back_color: '#4D7C0F',
-    hilited_text_color: '#F7FEE7',
-    border_color: '#4D7C0F',
-    label_color: '#9CB88A',
-    comment_text_color: '#84A36B',
+    back_color: '#F9F9F9',
+    text_color: '#1B1B1B',
+    candidate_text_color: '#1B1B1B',
+    hilited_back_color: '#EAEAEA',
+    hilited_text_color: '#1B1B1B',
+    border_color: '#DCDCDC',
+    label_color: '#333333',
+    comment_text_color: '#737373',
   });
 
   useEffect(() => {
@@ -97,21 +133,24 @@ export const AppearanceView: React.FC<AppearanceViewProps> = ({
     const q = fontSearch.toLowerCase();
     return systemFonts.filter((f) => f.toLowerCase().includes(q));
   }, [systemFonts, fontSearch]);
-  const currentScheme = presetSchemes.find(
-    (s) => s.id === styleConfig.color_scheme
-  ) || presetSchemes[0] || {
-    id: 'default',
-    name: '默认皮肤',
-    author: 'Rime',
-    back_color: '#ECEFF4',
-    text_color: '#2E3440',
-    label_color: '#4C566A',
-    candidate_text_color: '#2E3440',
-    hilited_text_color: '#ECEFF4',
-    hilited_back_color: '#88C0D0',
-    border_color: '#D8DEE9',
-    comment_text_color: '#D08770',
-  };
+
+  const currentScheme = presetSchemes.find((s) => s.id === styleConfig.color_scheme) ||
+    presetSchemes[0] || {
+      id: 'default',
+      name: '默认皮肤',
+      author: 'Rime',
+      back_color: '#F9F9F9',
+      text_color: '#1B1B1B',
+      label_color: '#333333',
+      candidate_text_color: '#1B1B1B',
+      hilited_text_color: '#1B1B1B',
+      hilited_back_color: '#EAEAEA',
+      border_color: '#DCDCDC',
+      comment_text_color: '#737373',
+    };
+
+  const darkSchemeObj =
+    presetSchemes.find((s) => s.id === styleConfig.color_scheme_dark) || currentScheme;
 
   const customSchemes = useMemo(() => {
     const defaultIds = new Set(defaultSchemes.map((d) => d.id));
@@ -123,43 +162,49 @@ export const AppearanceView: React.FC<AppearanceViewProps> = ({
     [customSchemes, currentScheme.id]
   );
 
+  const updateStyle = (partial: Partial<WeaselStyleConfig>) => {
+    onChange({ ...styleConfig, ...partial });
+  };
+
   const handleConfirmDeleteScheme = (schemeId: string) => {
     if (!onSchemeDelete) return;
     onSchemeDelete(schemeId);
     setConfirmDeleteSchemeId(null);
   };
 
-  const updateStyle = (partial: Partial<WeaselStyleConfig>) => {
-    onChange({ ...styleConfig, ...partial });
-  };
-
   const toValidHex = (val: string) => {
     if (!val) return '#333333';
     let clean = val.replace(/[^0-9a-fA-F]/g, '');
     if (clean.length === 3) {
-      clean = clean.split('').map((c) => c + c).join('');
+      clean = clean
+        .split('')
+        .map((c) => c + c)
+        .join('');
     }
-    while (clean.length < 6) {
-      clean += '0';
-    }
+    while (clean.length < 6) clean += '0';
     return '#' + clean.slice(0, 6).toLowerCase();
   };
 
   const getEffectiveColor = (key: keyof ColorSchemeItem): string => {
     if (key === 'hilited_candidate_back_color') {
-      return currentScheme.hilited_candidate_back_color || currentScheme.hilited_back_color || '#38bdf8';
+      return currentScheme.hilited_candidate_back_color || currentScheme.hilited_back_color || '#eaeaea';
     }
     if (key === 'hilited_candidate_text_color') {
-      return currentScheme.hilited_candidate_text_color || currentScheme.hilited_text_color || '#ffffff';
+      return currentScheme.hilited_candidate_text_color || currentScheme.hilited_text_color || '#1b1b1b';
     }
     if (key === 'hilited_label_color') {
-      return currentScheme.hilited_label_color || currentScheme.hilited_candidate_text_color || currentScheme.label_color || '#ffffff';
+      return (
+        currentScheme.hilited_label_color ||
+        currentScheme.hilited_candidate_text_color ||
+        currentScheme.label_color ||
+        '#1b1b1b'
+      );
     }
     if (key === 'hilited_comment_text_color') {
-      return currentScheme.hilited_comment_text_color || currentScheme.candidate_text_color || '#009100';
+      return currentScheme.hilited_comment_text_color || currentScheme.candidate_text_color || '#5c5c5c';
     }
     if (key === 'hilited_mark_color') {
-      return currentScheme.hilited_mark_color || '#0067C0';
+      return currentScheme.hilited_mark_color || '#0067c0';
     }
     if (key === 'shadow_color') {
       return currentScheme.shadow_color || '#00000022';
@@ -172,14 +217,9 @@ export const AppearanceView: React.FC<AppearanceViewProps> = ({
     if (!normalized.startsWith('#') && !normalized.startsWith('0x') && !normalized.startsWith('0X')) {
       normalized = `#${normalized}`;
     }
-    const updated: ColorSchemeItem = {
-      ...currentScheme,
-      [field]: normalized,
-    };
-    onSchemeChange(updated);
+    onSchemeChange({ ...currentScheme, [field]: normalized });
   };
 
-  // 检测当前皮肤色彩是否被用户微调过
   const isColorModified = useMemo(() => {
     const def = defaultSchemes.find((s) => s.id === currentScheme.id);
     if (!def) return false;
@@ -193,13 +233,15 @@ export const AppearanceView: React.FC<AppearanceViewProps> = ({
       eq(currentScheme.hilited_back_color, def.hilited_back_color) &&
       eq(currentScheme.hilited_candidate_back_color, def.hilited_candidate_back_color) &&
       eq(currentScheme.hilited_candidate_text_color, def.hilited_candidate_text_color) &&
+      eq(currentScheme.hilited_label_color, def.hilited_label_color) &&
       eq(currentScheme.hilited_comment_text_color, def.hilited_comment_text_color) &&
+      eq(currentScheme.hilited_mark_color, def.hilited_mark_color) &&
+      eq(currentScheme.shadow_color, def.shadow_color) &&
       eq(currentScheme.border_color, def.border_color) &&
       eq(currentScheme.comment_text_color, def.comment_text_color)
     );
   }, [currentScheme, defaultSchemes]);
 
-  // 恢复默认颜色
   const handleResetColors = () => {
     const def = defaultSchemes.find((s) => s.id === currentScheme.id);
     if (def) {
@@ -214,25 +256,27 @@ export const AppearanceView: React.FC<AppearanceViewProps> = ({
       .split(',')
       .map((s) => s.trim())
       .filter(Boolean);
-    const fallbacks = parts.length > 1
-      ? parts.slice(1).filter((f) => f.toLowerCase() !== fontName.toLowerCase())
-      : ['Segoe UI Variable Text', 'Segoe UI Symbol'].filter((f) => f.toLowerCase() !== fontName.toLowerCase());
+    const fallbacks =
+      parts.length > 1
+        ? parts.slice(1).filter((f) => f.toLowerCase() !== fontName.toLowerCase())
+        : ['Segoe UI Variable Text', 'Segoe UI Symbol'].filter(
+            (f) => f.toLowerCase() !== fontName.toLowerCase()
+          );
     updateStyle({ font_face: [fontName, ...fallbacks].join(', ') });
   };
 
-  // 待调色的关键属性列表
   const colorItems: { key: keyof ColorSchemeItem; label: string; desc: string }[] = [
     { key: 'back_color', label: '候选框背景色', desc: '候选窗口整体底色' },
-    { key: 'hilited_candidate_back_color', label: '高亮候选背景', desc: '首选词/当前选中项底色' },
-    { key: 'hilited_candidate_text_color', label: '高亮候选文字', desc: '首选词前景色' },
-    { key: 'hilited_label_color', label: '高亮序号标签', desc: '高亮首选词的序号颜色' },
-    { key: 'hilited_mark_color', label: '首选项指示条色', desc: '左侧竖条 / 强调色标颜色' },
-    { key: 'candidate_text_color', label: '普通候选文字', desc: '其余备选字文字颜色' },
-    { key: 'label_color', label: '普通序号标签', desc: '非高亮候选项的 1 2 3 序号颜色' },
-    { key: 'border_color', label: '边框颜色', desc: '候选窗口外框线颜色（边框宽度 > 0 时生效）' },
-    { key: 'shadow_color', label: '投影阴影颜色', desc: '支持 8 位含透明通道色值（如 #00000022）' },
-    { key: 'comment_text_color', label: '普通拼音/释义', desc: '普通候选词的拼音或释义提示颜色' },
-    { key: 'hilited_comment_text_color', label: '高亮拼音/释义', desc: '高亮选区内的拼音或释义提示颜色' },
+    { key: 'border_color', label: '边框颜色', desc: '外框线颜色（边框宽度 > 0 生效）' },
+    { key: 'shadow_color', label: '投影阴影颜色', desc: '支持 8 位含透明度（如 #00000022）' },
+    { key: 'hilited_candidate_back_color', label: '高亮候选背景', desc: '首选词底色' },
+    { key: 'hilited_candidate_text_color', label: '高亮候选文字', desc: '首选词文字色' },
+    { key: 'hilited_label_color', label: '高亮序号标签', desc: '首选词序号颜色' },
+    { key: 'hilited_mark_color', label: '首选项指示条色', desc: '左侧竖条 / 色标颜色' },
+    { key: 'candidate_text_color', label: '普通候选文字', desc: '其余候选项文字色' },
+    { key: 'label_color', label: '普通序号标签', desc: '非高亮项 1 2 3 序号色' },
+    { key: 'comment_text_color', label: '普通拼音/释义', desc: '普通候选注释色' },
+    { key: 'hilited_comment_text_color', label: '高亮拼音/释义', desc: '高亮候选注释色' },
   ];
 
   const handleValidateYaml = async (text: string) => {
@@ -258,7 +302,6 @@ author: "AIME"
 color_format: argb
 back_color: 0xF5F4F9F1
 border_color: 0x1F4D7C0F
-preedit_back_color: 0x00000000
 text_color: 0xFF4D7C0F
 hilited_text_color: 0xFF365314
 hilited_back_color: 0x1F65A30D
@@ -267,8 +310,7 @@ comment_text_color: 0xFF84A36B
 label_color: 0xFF9CB88A
 hilited_candidate_back_color: 0xFF4D7C0F
 hilited_candidate_text_color: 0xFFF7FEE7
-hilited_comment_text_color: 0xFFD9F99D
-hilited_candidate_label_color: 0xFFD9F99D`;
+hilited_comment_text_color: 0xFFD9F99D`;
     handleValidateYaml(sample);
   };
 
@@ -281,8 +323,8 @@ hilited_candidate_label_color: 0xFFD9F99D`;
       const scheme = await invoke<ColorSchemeItem>('parse_color_scheme_yaml', { yamlStr: yamlText });
       onSchemeChange(scheme);
       setShowNewModal(false);
-      setSuccessToast(`已成功创建并应用新皮肤【${scheme.name}】！`);
-      setTimeout(() => setSuccessToast(null), 3500);
+      setSuccessToast(`已创建并应用皮肤「${scheme.name}」`);
+      setTimeout(() => setSuccessToast(null), 3000);
     } catch (err: any) {
       setYamlError(typeof err === 'string' ? err : 'YAML 格式校验失败，请检查');
     }
@@ -298,9 +340,7 @@ hilited_candidate_label_color: 0xFFD9F99D`;
     if (!sid) {
       const candidate = trimmedName.includes('/') ? trimmedName.split('/')[1] : trimmedName;
       sid = candidate.toLowerCase().replace(/[^a-z0-9_]/g, '_').replace(/^_+|_+$/g, '');
-      if (!sid) {
-        sid = `custom_${Date.now()}`;
-      }
+      if (!sid) sid = `custom_${Date.now()}`;
     }
     const newScheme: ColorSchemeItem = {
       id: sid,
@@ -320,43 +360,36 @@ hilited_candidate_label_color: 0xFFD9F99D`;
     };
     onSchemeChange(newScheme);
     setShowNewModal(false);
-    setSuccessToast(`已成功创建并应用新皮肤【${newScheme.name}】！`);
-    setTimeout(() => setSuccessToast(null), 3500);
+    setSuccessToast(`已创建并应用皮肤「${newScheme.name}」`);
+    setTimeout(() => setSuccessToast(null), 3000);
   };
 
   const generateSchemeYaml = (scheme: ColorSchemeItem) => {
     const sid = scheme.id || 'custom_scheme';
-    const fmt = scheme.color_format || 'argb';
+    const fmt = scheme.color_format || 'abgr';
 
     const toRimeHex = (hex: string, format: string) => {
-      let clean = hex.replace('#', '').replace(/^0x/i, '');
+      const clean = hex.replace('#', '').replace(/^0x/i, '');
       if (format === 'argb') {
-        if (clean.length === 6) return `0xff${clean.toLowerCase()}`;
-        if (clean.length === 8) {
-          return `0x${clean.slice(6, 8).toLowerCase()}${clean.slice(0, 6).toLowerCase()}`;
-        }
-        return `0x${clean.padStart(8, 'f').toLowerCase()}`;
-      } else if (format === 'rgba') {
-        return `0x${clean.slice(0, 6).toLowerCase()}`;
-      } else {
-        if (clean.length >= 6) {
-          const r = clean.slice(0, 2);
-          const g = clean.slice(2, 4);
-          const b = clean.slice(4, 6);
-          return `0x${b}${g}${r}`.toLowerCase();
-        }
+        if (clean.length === 8) return `0x${clean.slice(6, 8)}${clean.slice(0, 6)}`.toLowerCase();
+        return `0xff${clean.padStart(6, '0')}`.toLowerCase();
+      }
+      if (format === 'rgba') {
         return `0x${clean.toLowerCase()}`;
       }
+      if (clean.length === 8) {
+        return `0x${clean.slice(6, 8)}${clean.slice(4, 6)}${clean.slice(2, 4)}${clean.slice(0, 2)}`.toLowerCase();
+      }
+      if (clean.length >= 6) {
+        return `0x${clean.slice(4, 6)}${clean.slice(2, 4)}${clean.slice(0, 2)}`.toLowerCase();
+      }
+      return `0x${clean.toLowerCase()}`;
     };
 
-    let yaml = `# Rime Weasel 皮肤配色方案: ${scheme.name}\n`;
-    yaml += `preset_color_schemes:\n`;
-    yaml += `  ${sid}:\n`;
+    let yaml = `# Rime Weasel 皮肤配色方案: ${scheme.name}\npreset_color_schemes:\n  ${sid}:\n`;
     yaml += `    name: "${scheme.name}"\n`;
     yaml += `    author: "${scheme.author || 'User'}"\n`;
-    if (fmt !== 'abgr') {
-      yaml += `    color_format: ${fmt}\n`;
-    }
+    if (fmt !== 'abgr') yaml += `    color_format: ${fmt}\n`;
     yaml += `    back_color: ${toRimeHex(scheme.back_color, fmt)}\n`;
     yaml += `    text_color: ${toRimeHex(scheme.text_color, fmt)}\n`;
     yaml += `    label_color: ${toRimeHex(scheme.label_color, fmt)}\n`;
@@ -369,6 +402,9 @@ hilited_candidate_label_color: 0xFFD9F99D`;
     }
     if (scheme.hilited_candidate_back_color) {
       yaml += `    hilited_candidate_back_color: ${toRimeHex(scheme.hilited_candidate_back_color, fmt)}\n`;
+    }
+    if (scheme.hilited_label_color) {
+      yaml += `    hilited_label_color: ${toRimeHex(scheme.hilited_label_color, fmt)}\n`;
     }
     if (scheme.hilited_comment_text_color) {
       yaml += `    hilited_comment_text_color: ${toRimeHex(scheme.hilited_comment_text_color, fmt)}\n`;
@@ -395,87 +431,30 @@ hilited_candidate_label_color: 0xFFD9F99D`;
       setCopiedToast(true);
       setTimeout(() => setCopiedToast(false), 2500);
     } catch {
-      // fallback
+      // ignore
     }
   };
 
+  const primaryFontLower = (styleConfig.font_face || '').split(',')[0].trim().toLowerCase();
+
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '22px' }}>
-      {/* 实时打字测试区 (在界面上方提供文本框供用户随时呼出输入法测试效果与 Caps Lock) */}
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '16px', paddingBottom: '28px' }}>
+      {/* 顶部实时预览区（内含真小狼毫对照测试框） */}
       <div
         className="glass-panel"
         style={{
-          padding: '14px 20px',
-          borderRadius: '12px',
-          display: 'flex',
-          alignItems: 'center',
-          gap: '14px',
-          backgroundColor: 'var(--bg-secondary)',
-          border: '1px solid var(--border)',
-        }}
-      >
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: 'var(--accent)', fontWeight: 700, fontSize: '14px', flexShrink: 0 }}>
-          <Sparkles size={18} />
-          <span>输入测试:</span>
-        </div>
-        <input
-          type="text"
-          value={testInputText}
-          onChange={(e) => setTestInputText(e.target.value)}
-          placeholder="在此处直接打字测试小狼毫候选框外观、中英文切换及 Caps Lock 效果..."
-          style={{
-            flex: 1,
-            padding: '9px 14px',
-            borderRadius: '8px',
-            backgroundColor: 'var(--bg-tertiary)',
-            color: 'var(--text-main)',
-            border: '1px solid var(--border)',
-            fontSize: '14px',
-            outline: 'none',
-          }}
-        />
-        {testInputText && (
-          <button
-            type="button"
-            onClick={() => setTestInputText('')}
-            style={{
-              padding: '6px 12px',
-              borderRadius: '6px',
-              backgroundColor: 'var(--bg-elevated)',
-              color: 'var(--text-muted)',
-              border: '1px solid var(--border)',
-              fontSize: '12px',
-              cursor: 'pointer',
-              flexShrink: 0,
-            }}
-          >
-            清空
-          </button>
-        )}
-      </div>
-
-      {/* 实时渲染预览区 (支持吸顶固定，滚动调整下方设置时始终可见) */}
-      <div
-        style={{
+          padding: '16px 20px',
+          borderRadius: '8px',
           position: isPreviewPinned ? 'sticky' : 'static',
-          top: '-28px',
+          top: 0,
           zIndex: 30,
-          margin: isPreviewPinned ? '0 -28px' : '0',
-          padding: isPreviewPinned ? '12px 28px 14px' : '0',
-          backgroundColor: isPreviewPinned ? 'var(--bg-primary)' : 'transparent',
-          borderBottom: isPreviewPinned ? '1px solid var(--border)' : 'none',
-          boxShadow: isPreviewPinned ? '0 8px 24px rgba(0, 0, 0, 0.14)' : 'none',
-          transition: 'box-shadow 0.2s ease, border-color 0.2s ease',
+          boxShadow: isPreviewPinned ? '0 6px 18px rgba(0, 0, 0, 0.22)' : undefined,
         }}
       >
         <CandidatePreview
           styleConfig={styleConfig}
           activeScheme={currentScheme}
-          darkScheme={
-            presetSchemes.find(
-              (s) => s.id === (styleConfig.color_scheme_dark || styleConfig.color_scheme)
-            ) || currentScheme
-          }
+          darkScheme={darkSchemeObj}
           toggles={toggles}
           activeSchemaId={activeSchemaId}
           isPinned={isPreviewPinned}
@@ -483,1273 +462,941 @@ hilited_candidate_label_color: 0xFFD9F99D`;
         />
       </div>
 
-      {/* 选项配置面板：顶部全宽皮肤预设与调色盘 + 下方自适应等顶高卡片网格 */}
-      <div style={{ display: 'flex', flexDirection: 'column', gap: '18px' }}>
-        {/* 1. 皮肤与调色盘（最常用） */}
-        <div className="glass-panel" style={{ padding: '20px', borderRadius: '8px', display: 'flex', flexDirection: 'column', gap: '14px' }}>
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '15px', fontWeight: 700, color: 'var(--text-main)' }}>
-              <Palette size={17} color="var(--accent)" />
-              <span>1. 皮肤预设与实时调色盘</span>
-            </div>
-            <span style={{ fontSize: '12px', color: 'var(--accent)', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '4px' }}>
-              <Pipette size={13} /> 点击色块调色
-            </span>
+      {/* 1. 皮肤与配色 */}
+      <div className="glass-panel" style={{ padding: '20px', borderRadius: '8px', display: 'flex', flexDirection: 'column', gap: '14px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '10px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '15px', fontWeight: 700, color: 'var(--text-main)' }}>
+            <Palette size={17} color="var(--accent)" />
+            <span>1. 皮肤与配色</span>
           </div>
-
-          {successToast && (
-            <div
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: '8px',
-                padding: '10px 14px',
-                borderRadius: '8px',
-                backgroundColor: 'rgba(16, 185, 129, 0.15)',
-                color: '#10b981',
-                border: '1px solid rgba(16, 185, 129, 0.3)',
-                fontSize: '13px',
-                fontWeight: 600,
+          <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
+            {successToast && (
+              <span style={{ fontSize: '12px', color: 'var(--accent-green)', fontWeight: 600 }}>
+                {successToast}
+              </span>
+            )}
+            {resetToast && (
+              <span style={{ fontSize: '12px', color: 'var(--accent-green)', fontWeight: 600 }}>
+                已恢复默认颜色
+              </span>
+            )}
+            <button
+              type="button"
+              className="win11-btn"
+              onClick={() => {
+                setShowNewModal(true);
+                setYamlError(null);
               }}
             >
-              <CheckCircle2 size={16} />
-              <span>{successToast}</span>
-            </div>
-          )}
+              <Plus size={13} /> 新建 / 导入
+            </button>
+            <button type="button" className="win11-btn" onClick={handleOpenExportModal}>
+              <Download size={13} /> 导出 YAML
+            </button>
+            {isColorModified && (
+              <button type="button" className="win11-btn" onClick={handleResetColors}>
+                <RotateCcw size={13} /> 恢复默认色
+              </button>
+            )}
+            {isCurrentCustom && onSchemeDelete && (
+              confirmDeleteSchemeId === currentScheme.id ? (
+                <div style={{ display: 'inline-flex', gap: '4px' }}>
+                  <button
+                    type="button"
+                    className="win11-btn"
+                    style={{ color: 'var(--accent-rose)', borderColor: 'var(--accent-rose)' }}
+                    onClick={() => handleConfirmDeleteScheme(currentScheme.id)}
+                  >
+                    确认删除
+                  </button>
+                  <button type="button" className="win11-btn" onClick={() => setConfirmDeleteSchemeId(null)}>
+                    取消
+                  </button>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  className="win11-btn"
+                  style={{ color: 'var(--accent-rose)' }}
+                  onClick={() => setConfirmDeleteSchemeId(currentScheme.id)}
+                >
+                  <Trash2 size={13} /> 删除
+                </button>
+              )
+            )}
+          </div>
+        </div>
 
+        {/* 浅色 / 深色双皮肤选择器 */}
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '12px' }}>
           <div>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '8px', flexWrap: 'wrap', gap: '8px' }}>
-              <label style={{ fontSize: '13px', color: 'var(--text-muted)', fontWeight: 600, whiteSpace: 'nowrap' }}>
-                选择基础皮肤方案
-              </label>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-                <button
-                  type="button"
-                  onClick={handleOpenExportModal}
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '5px',
-                    padding: '5px 12px',
-                    borderRadius: '6px',
-                    fontSize: '12px',
-                    fontWeight: 600,
-                    backgroundColor: 'rgba(167, 139, 250, 0.12)',
-                    color: '#a78bfa',
-                    border: '1px solid rgba(167, 139, 250, 0.3)',
-                    cursor: 'pointer',
-                    transition: 'all 0.2s',
-                    whiteSpace: 'nowrap',
-                    flexShrink: 0,
-                  }}
-                  title="导出当前皮肤方案为 Rime 标准 YAML 配置代码"
-                >
-                  <Download size={14} />
-                  <span>导出皮肤 YAML</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setShowNewModal(true);
-                    if (!yamlText) {
-                      handleFillSample();
-                    }
-                  }}
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '5px',
-                    padding: '5px 12px',
-                    borderRadius: '6px',
-                    fontSize: '12px',
-                    fontWeight: 600,
-                    backgroundColor: 'rgba(56, 189, 248, 0.12)',
-                    color: '#38bdf8',
-                    border: '1px solid rgba(56, 189, 248, 0.3)',
-                    cursor: 'pointer',
-                    transition: 'all 0.2s',
-                    whiteSpace: 'nowrap',
-                    flexShrink: 0,
-                  }}
-                  title="新建自定义皮肤方案或直接复制粘贴 YAML 代码导入"
-                >
-                  <Plus size={14} />
-                  <span>新建皮肤方案</span>
-                </button>
-                {isCurrentCustom && onSchemeDelete && (
-                  confirmDeleteSchemeId === currentScheme.id ? (
-                    <div style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-                      <button
-                        type="button"
-                        onClick={() => handleConfirmDeleteScheme(currentScheme.id)}
-                        style={{
-                          display: 'flex',
-                          alignItems: 'center',
-                          gap: '4px',
-                          padding: '5px 10px',
-                          borderRadius: '6px',
-                          fontSize: '12px',
-                          fontWeight: 700,
-                          backgroundColor: '#e11d48',
-                          color: '#ffffff',
-                          border: '1px solid #e11d48',
-                          cursor: 'pointer',
-                          whiteSpace: 'nowrap',
-                        }}
-                      >
-                        确认删除
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setConfirmDeleteSchemeId(null)}
-                        style={{
-                          padding: '5px 8px',
-                          borderRadius: '6px',
-                          fontSize: '12px',
-                          backgroundColor: 'var(--bg-tertiary)',
-                          color: 'var(--text-muted)',
-                          border: '1px solid var(--border)',
-                          cursor: 'pointer',
-                          whiteSpace: 'nowrap',
-                        }}
-                      >
-                        取消
-                      </button>
-                    </div>
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={() => setConfirmDeleteSchemeId(currentScheme.id)}
-                      style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: '5px',
-                        padding: '5px 12px',
-                        borderRadius: '6px',
-                        fontSize: '12px',
-                        fontWeight: 600,
-                        backgroundColor: 'rgba(244, 63, 94, 0.12)',
-                        color: 'var(--accent-rose)',
-                        border: '1px solid rgba(244, 63, 94, 0.35)',
-                        cursor: 'pointer',
-                        transition: 'all 0.2s',
-                        whiteSpace: 'nowrap',
-                        flexShrink: 0,
-                      }}
-                      title="删除当前选中的用户自定义皮肤方案（官方内置皮肤不可删除）"
-                    >
-                      <Trash2 size={14} />
-                      <span>删除皮肤</span>
-                    </button>
-                  )
-                )}
-              </div>
-            </div>
+            <div style={fieldLabelStyle}>浅色 / 默认皮肤 (color_scheme)</div>
             <select
               value={styleConfig.color_scheme}
               onChange={(e) => {
-                const nextLight = e.target.value;
-                const oldLight = styleConfig.color_scheme;
-                const curDark = styleConfig.color_scheme_dark;
-                const followLight = !curDark || curDark === oldLight;
                 setConfirmDeleteSchemeId(null);
-                updateStyle(
-                  followLight
-                    ? { color_scheme: nextLight, color_scheme_dark: nextLight }
-                    : { color_scheme: nextLight }
-                );
+                updateStyle({ color_scheme: e.target.value });
               }}
-              style={{
-                width: '100%',
-                padding: '10px 14px',
-                borderRadius: '8px',
-                backgroundColor: 'var(--bg-elevated)',
-                color: 'var(--text-main)',
-                border: '1px solid var(--border)',
-                fontSize: '14px',
-                outline: 'none',
-              }}
+              style={selectStyle}
             >
               {presetSchemes.map((s) => {
-                const isCustom = customSchemes.some((c) => c.id === s.id);
+                const isCustom = !defaultSchemes.some((d) => d.id === s.id);
                 return (
                   <option key={s.id} value={s.id}>
-                    {isCustom ? `[自定义] ${s.name}` : s.name} ({s.author || 'Rime'})
+                    {isCustom ? '[自定义] ' : ''}
+                    {s.name} ({s.author})
                   </option>
                 );
               })}
             </select>
+          </div>
+          <div>
+            <div style={fieldLabelStyle}>深色模式皮肤 (color_scheme_dark)</div>
+            <select
+              value={!styleConfig.color_scheme_dark ? '__follow__' : styleConfig.color_scheme_dark}
+              onChange={(e) => {
+                const val = e.target.value;
+                updateStyle({ color_scheme_dark: val === '__follow__' ? '' : val });
+              }}
+              style={selectStyle}
+            >
+              <option value="__follow__">跟随默认皮肤</option>
+              {presetSchemes.map((s) => {
+                const isCustom = !defaultSchemes.some((d) => d.id === s.id);
+                return (
+                  <option key={s.id} value={s.id}>
+                    {isCustom ? '[自定义] ' : ''}
+                    {s.name} ({s.author})
+                  </option>
+                );
+              })}
+            </select>
+          </div>
+        </div>
 
-            {/* 暗色模式皮肤（兼容小狼毫 0.18+ 深色模式独立配色） */}
-            <div style={{ marginTop: '10px' }}>
-              <div
-                style={{
-                  fontSize: '12px',
-                  fontWeight: 600,
-                  color: 'var(--text-muted)',
-                  marginBottom: '6px',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                }}
-              >
-                <span>
-                  暗色模式皮肤 (<code className="mono">color_scheme_dark</code>)
-                </span>
-                <span style={{ fontSize: '11px', color: 'var(--text-dim)', fontWeight: 400 }}>
-                  {!styleConfig.color_scheme_dark ||
-                  styleConfig.color_scheme_dark === styleConfig.color_scheme
-                    ? '当前跟随亮色皮肤'
-                    : '已独立指定'}
-                </span>
-              </div>
-              <select
-                value={
-                  !styleConfig.color_scheme_dark ||
-                  styleConfig.color_scheme_dark === styleConfig.color_scheme
-                    ? '__follow__'
-                    : styleConfig.color_scheme_dark
-                }
-                onChange={(e) => {
-                  const val = e.target.value;
-                  updateStyle({
-                    color_scheme_dark: val === '__follow__' ? '' : val,
-                  });
-                }}
-                style={{
-                  width: '100%',
-                  padding: '8px 12px',
-                  borderRadius: '8px',
-                  backgroundColor: 'var(--bg-elevated)',
-                  color: 'var(--text-main)',
-                  border: '1px solid var(--border)',
-                  fontSize: '13px',
-                  outline: 'none',
-                }}
-              >
-                <option value="__follow__">
-                  跟随亮色皮肤（{currentScheme.name}）
-                </option>
-                {presetSchemes.map((s) => {
-                  const isCustom = customSchemes.some((c) => c.id === s.id);
-                  return (
-                    <option key={`dark-${s.id}`} value={s.id}>
-                      {isCustom ? `[自定义] ${s.name}` : s.name} ({s.author || 'Rime'})
-                    </option>
-                  );
-                })}
-              </select>
-            </div>
-
-            {/* 我的自定义皮肤快速管理条 */}
-            {customSchemes.length > 0 && onSchemeDelete && (
-              <div
-                style={{
-                  marginTop: '10px',
-                  padding: '10px 12px',
-                  borderRadius: '8px',
-                  backgroundColor: 'var(--bg-tertiary)',
-                  border: '1px solid var(--border)',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  gap: '8px',
-                }}
-              >
-                <div style={{ fontSize: '12px', fontWeight: 600, color: 'var(--text-muted)' }}>
-                  已安装的自定义皮肤 ({customSchemes.length}) · 点击切换，点右侧图标可删除：
-                </div>
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
-                  {customSchemes.map((cs) => {
-                    const isActive = cs.id === styleConfig.color_scheme;
-                    const isConfirming = confirmDeleteSchemeId === cs.id;
-                    return (
-                      <div
-                        key={cs.id}
-                        style={{
-                          display: 'inline-flex',
-                          alignItems: 'center',
-                          gap: '6px',
-                          padding: '4px 8px 4px 10px',
-                          borderRadius: '8px',
-                          backgroundColor: isActive ? 'var(--accent-glow)' : 'var(--bg-card)',
-                          border: isActive ? '1px solid var(--border-accent)' : '1px solid var(--border)',
-                          fontSize: '12px',
-                        }}
-                      >
+        {/* 已安装的自定义皮肤快捷芯片 */}
+        {customSchemes.length > 0 && (
+          <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
+            <span style={{ fontSize: '12px', color: 'var(--text-dim)', fontWeight: 600 }}>自定义皮肤：</span>
+            {customSchemes.map((cs) => {
+              const isSelected = cs.id === styleConfig.color_scheme;
+              const isConfirming = confirmDeleteSchemeId === cs.id;
+              return (
+                <div
+                  key={cs.id}
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '6px',
+                    padding: '4px 10px',
+                    borderRadius: '6px',
+                    backgroundColor: isSelected ? 'var(--accent-glow)' : 'var(--bg-tertiary)',
+                    border: isSelected ? '1px solid var(--accent)' : '1px solid var(--border)',
+                    fontSize: '12px',
+                  }}
+                >
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setConfirmDeleteSchemeId(null);
+                      updateStyle({ color_scheme: cs.id });
+                    }}
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '6px',
+                      background: 'none',
+                      border: 'none',
+                      padding: 0,
+                      cursor: 'pointer',
+                      color: isSelected ? 'var(--accent)' : 'var(--text-main)',
+                      fontWeight: isSelected ? 700 : 500,
+                    }}
+                  >
+                    <span
+                      style={{
+                        width: '10px',
+                        height: '10px',
+                        borderRadius: '50%',
+                        backgroundColor: toValidHex(cs.back_color),
+                        border: `1.5px solid ${toValidHex(cs.hilited_mark_color || cs.border_color)}`,
+                      }}
+                    />
+                    <span>{cs.name}</span>
+                  </button>
+                  {onSchemeDelete &&
+                    (isConfirming ? (
+                      <>
                         <button
                           type="button"
-                          onClick={() => {
-                            const oldLight = styleConfig.color_scheme;
-                            const curDark = styleConfig.color_scheme_dark;
-                            const followLight = !curDark || curDark === oldLight;
-                            setConfirmDeleteSchemeId(null);
-                            updateStyle(
-                              followLight
-                                ? { color_scheme: cs.id, color_scheme_dark: cs.id }
-                                : { color_scheme: cs.id }
-                            );
-                          }}
-                          style={{
-                            border: 'none',
-                            background: 'transparent',
-                            color: isActive ? 'var(--accent)' : 'var(--text-primary)',
-                            fontWeight: isActive ? 700 : 500,
-                            cursor: 'pointer',
-                            padding: 0,
-                            display: 'inline-flex',
-                            alignItems: 'center',
-                            gap: '6px',
-                          }}
-                          title={`切换到皮肤：${cs.name} (${cs.id})`}
+                          onClick={() => handleConfirmDeleteScheme(cs.id)}
+                          style={{ background: 'none', border: 'none', color: 'var(--accent-rose)', fontSize: '11px', fontWeight: 700, cursor: 'pointer', padding: '0 2px' }}
                         >
-                          <span
-                            style={{
-                              width: '10px',
-                              height: '10px',
-                              borderRadius: '50%',
-                              backgroundColor: toValidHex(cs.back_color),
-                              border: `1.5px solid ${toValidHex(cs.hilited_back_color)}`,
-                              display: 'inline-block',
-                              flexShrink: 0,
-                            }}
-                          />
-                          <span>{cs.name}</span>
+                          删
                         </button>
-
-                        {isConfirming ? (
-                          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', marginLeft: '2px' }}>
-                            <button
-                              type="button"
-                              onClick={() => handleConfirmDeleteScheme(cs.id)}
-                              style={{
-                                border: 'none',
-                                borderRadius: '4px',
-                                backgroundColor: '#e11d48',
-                                color: '#ffffff',
-                                fontSize: '11px',
-                                fontWeight: 700,
-                                padding: '2px 6px',
-                                cursor: 'pointer',
-                              }}
-                            >
-                              删
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => setConfirmDeleteSchemeId(null)}
-                              style={{
-                                border: '1px solid var(--border)',
-                                borderRadius: '4px',
-                                backgroundColor: 'var(--bg-elevated)',
-                                color: 'var(--text-muted)',
-                                fontSize: '11px',
-                                padding: '2px 5px',
-                                cursor: 'pointer',
-                              }}
-                            >
-                              取消
-                            </button>
-                          </span>
-                        ) : (
-                          <button
-                            type="button"
-                            onClick={() => setConfirmDeleteSchemeId(cs.id)}
-                            title={`删除自定义皮肤：${cs.name}`}
-                            style={{
-                              border: 'none',
-                              background: 'transparent',
-                              color: 'var(--accent-rose)',
-                              cursor: 'pointer',
-                              padding: '2px',
-                              display: 'inline-flex',
-                              alignItems: 'center',
-                              opacity: 0.8,
-                            }}
-                          >
-                            <Trash2 size={13} />
-                          </button>
-                        )}
-                      </div>
-                    );
-                  })}
+                        <button
+                          type="button"
+                          onClick={() => setConfirmDeleteSchemeId(null)}
+                          style={{ background: 'none', border: 'none', color: 'var(--text-dim)', fontSize: '11px', cursor: 'pointer', padding: '0 2px' }}
+                        >
+                          取消
+                        </button>
+                      </>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => setConfirmDeleteSchemeId(cs.id)}
+                        style={{ background: 'none', border: 'none', color: 'var(--text-dim)', cursor: 'pointer', padding: '0 2px', display: 'inline-flex' }}
+                        title={`删除「${cs.name}」`}
+                      >
+                        <Trash2 size={12} />
+                      </button>
+                    ))}
                 </div>
-              </div>
-            )}
+              );
+            })}
           </div>
+        )}
 
-          {/* 实时调色盘控件：每个颜色可点击色块修改，也可输入十六进制代码 */}
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', padding: '16px', borderRadius: '10px', backgroundColor: 'var(--bg-primary)', border: '1px solid var(--border)' }}>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '4px', flexWrap: 'wrap', gap: '8px' }}>
-              <div style={{ fontSize: '13px', color: 'var(--text-main)', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <span>自定义微调当前皮肤色彩：</span>
-                {resetToast && (
-                  <span style={{ fontSize: '12px', color: '#10b981', fontWeight: 600 }}>
-                    ✓ 已恢复默认配色
-                  </span>
-                )}
-              </div>
+        {/* 实时调色盘（可折叠） */}
+        <details style={{ borderTop: '1px solid var(--border)', paddingTop: '12px' }}>
+          <summary style={{ cursor: 'pointer', fontSize: '13px', fontWeight: 600, color: 'var(--text-main)', userSelect: 'none' }}>
+            实时调色盘微调（{colorItems.length} 项）
+          </summary>
+          <div style={{ marginTop: '12px', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '8px' }}>
+            {colorItems.map((item) => {
+              const hexVal = getEffectiveColor(item.key);
+              return (
+                <div
+                  key={item.key}
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: '10px',
+                    padding: '8px 12px',
+                    borderRadius: '6px',
+                    backgroundColor: 'var(--bg-tertiary)',
+                    border: '1px solid var(--border)',
+                  }}
+                >
+                  <div style={{ minWidth: 0 }}>
+                    <div style={{ fontSize: '12.5px', fontWeight: 600, color: 'var(--text-main)' }}>{item.label}</div>
+                    <div style={{ fontSize: '11px', color: 'var(--text-dim)' }}>{item.desc}</div>
+                  </div>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexShrink: 0 }}>
+                    <input
+                      type="color"
+                      value={toValidHex(hexVal)}
+                      onChange={(e) => {
+                        let nextVal = e.target.value;
+                        if (item.key === 'shadow_color') {
+                          const existingClean = hexVal.replace(/[^0-9a-fA-F]/g, '');
+                          const alphaHex = existingClean.length === 8 ? existingClean.slice(6, 8) : '22';
+                          nextVal = `${nextVal}${alphaHex}`;
+                        }
+                        updateColor(item.key, nextVal);
+                      }}
+                      style={{
+                        width: '28px',
+                        height: '28px',
+                        borderRadius: '5px',
+                        border: '1px solid var(--border)',
+                        cursor: 'pointer',
+                        backgroundColor: 'transparent',
+                        padding: 0,
+                      }}
+                    />
+                    <input
+                      type="text"
+                      value={hexVal}
+                      onChange={(e) => updateColor(item.key, e.target.value)}
+                      className="mono"
+                      style={{
+                        width: '88px',
+                        height: '28px',
+                        padding: '0 6px',
+                        borderRadius: '5px',
+                        backgroundColor: 'var(--bg-elevated)',
+                        color: 'var(--accent)',
+                        border: '1px solid var(--border)',
+                        fontSize: '11.5px',
+                        textAlign: 'center',
+                        outline: 'none',
+                      }}
+                    />
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </details>
+      </div>
 
+      {/* 2. 布局、候选与指示样式 */}
+      <div className="glass-panel" style={{ padding: '20px', borderRadius: '8px', display: 'flex', flexDirection: 'column', gap: '14px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '15px', fontWeight: 700, color: 'var(--text-main)' }}>
+          <Layout size={17} color="var(--accent)" />
+          <span>2. 布局、候选与指示样式</span>
+        </div>
+
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '14px' }}>
+          {/* 横排 / 竖排 */}
+          <div>
+            <div style={fieldLabelStyle}>候选排列方向 (horizontal)</div>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
               <button
                 type="button"
-                onClick={handleResetColors}
-                disabled={!isColorModified}
-                title={isColorModified ? `恢复【${currentScheme.name}】至官方默认色彩` : '当前色彩与默认皮肤一致'}
+                onClick={() => updateStyle({ horizontal: true })}
                 style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '6px',
-                  padding: '5px 12px',
+                  height: '32px',
                   borderRadius: '6px',
-                  fontSize: '12px',
+                  fontSize: '12.5px',
                   fontWeight: 600,
-                  backgroundColor: isColorModified ? 'rgba(56, 189, 248, 0.15)' : 'var(--bg-tertiary)',
-                  color: isColorModified ? '#38bdf8' : 'var(--text-muted)',
-                  border: isColorModified ? '1px solid rgba(56, 189, 248, 0.4)' : '1px solid var(--border)',
-                  cursor: isColorModified ? 'pointer' : 'not-allowed',
-                  opacity: isColorModified ? 1 : 0.6,
-                  transition: 'all 0.2s',
+                  cursor: 'pointer',
+                  border: styleConfig.horizontal ? '1px solid var(--accent)' : '1px solid var(--border)',
+                  backgroundColor: styleConfig.horizontal ? 'var(--accent-glow)' : 'var(--bg-elevated)',
+                  color: styleConfig.horizontal ? 'var(--accent)' : 'var(--text-main)',
                 }}
               >
-                <RotateCcw size={13} />
-                <span>恢复默认颜色</span>
+                横排展示
+              </button>
+              <button
+                type="button"
+                onClick={() => updateStyle({ horizontal: false })}
+                style={{
+                  height: '32px',
+                  borderRadius: '6px',
+                  fontSize: '12.5px',
+                  fontWeight: 600,
+                  cursor: 'pointer',
+                  border: !styleConfig.horizontal ? '1px solid var(--accent)' : '1px solid var(--border)',
+                  backgroundColor: !styleConfig.horizontal ? 'var(--accent-glow)' : 'var(--bg-elevated)',
+                  color: !styleConfig.horizontal ? 'var(--accent)' : 'var(--text-main)',
+                }}
+              >
+                竖排展示
               </button>
             </div>
+          </div>
 
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '8px' }}>
-              {colorItems.map((item) => {
-                const hexVal = getEffectiveColor(item.key);
+          {/* 候选词个数 */}
+          <div>
+            <div style={{ ...fieldLabelStyle, display: 'flex', justifyContent: 'space-between' }}>
+              <span>每页候选词个数 (page_size)</span>
+              <span className="mono" style={{ color: 'var(--accent)' }}>{styleConfig.page_size} 词</span>
+            </div>
+            <input
+              type="range"
+              min={3}
+              max={9}
+              value={styleConfig.page_size}
+              onChange={(e) => updateStyle({ page_size: parseInt(e.target.value, 10) })}
+              style={{ width: '100%', accentColor: 'var(--accent)', cursor: 'pointer', marginTop: '6px' }}
+            />
+          </div>
+        </div>
+
+        {/* 行内预编辑与预编辑类型 */}
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '12px', alignItems: 'center' }}>
+          <div style={settingRowStyle}>
+            <div>
+              <div style={{ fontSize: '13px', fontWeight: 600, color: 'var(--text-main)' }}>行内预编辑 (inline_preedit)</div>
+              <div style={{ fontSize: '11.5px', color: 'var(--text-dim)', marginTop: '2px' }}>拼音编码直接嵌在光标处，候选框仅显示候选词</div>
+            </div>
+            <label className="toggle-switch">
+              <input
+                type="checkbox"
+                checked={styleConfig.inline_preedit}
+                onChange={(e) => updateStyle({ inline_preedit: e.target.checked })}
+              />
+              <span className="slider" />
+            </label>
+          </div>
+          <div>
+            <div style={fieldLabelStyle}>预编辑区内容 (preedit_type)</div>
+            <select
+              value={styleConfig.preedit_type ?? 'composition'}
+              onChange={(e) => updateStyle({ preedit_type: e.target.value })}
+              style={selectStyle}
+            >
+              <option value="composition">拼音编码 (composition)</option>
+              <option value="preview">首选词预览 (preview)</option>
+              <option value="preview_all">首选词 + 编码 (preview_all)</option>
+            </select>
+          </div>
+        </div>
+
+        {/* 序号格式、指示条、对齐、截断长度 */}
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '12px' }}>
+          <div>
+            <div style={fieldLabelStyle}>序号格式 (label_format)</div>
+            <select
+              value={styleConfig.label_format ?? '%s'}
+              onChange={(e) => updateStyle({ label_format: e.target.value })}
+              style={selectStyle}
+            >
+              <option value="%s">无点（1 2 3）</option>
+              <option value="%s.">带点（1. 2. 3.）</option>
+              <option value="%s、">顿号（1、2、3、）</option>
+            </select>
+          </div>
+
+          <div>
+            <div style={fieldLabelStyle}>首选项指示条 (mark_text)</div>
+            <select
+              value={styleConfig.mark_text ?? '❙'}
+              onChange={(e) => updateStyle({ mark_text: e.target.value })}
+              style={selectStyle}
+            >
+              <option value="❙">Win11 中粗竖条（❙）</option>
+              <option value="|">细竖条（|）</option>
+              <option value="▎">宽竖条（▎）</option>
+              <option value="">隐藏指示条</option>
+              {styleConfig.mark_text !== undefined &&
+                !['❙', '|', '▎', ''].includes(styleConfig.mark_text) && (
+                  <option value={styleConfig.mark_text}>自定义（{styleConfig.mark_text}）</option>
+                )}
+            </select>
+          </div>
+
+          <div>
+            <div style={fieldLabelStyle}>候选项对齐 (align_type)</div>
+            <select
+              value={styleConfig.align_type ?? 'center'}
+              onChange={(e) => updateStyle({ align_type: e.target.value })}
+              style={selectStyle}
+            >
+              <option value="center">居中 (center)</option>
+              <option value="top">顶对齐 (top)</option>
+              <option value="bottom">底对齐 (bottom)</option>
+            </select>
+          </div>
+
+          <div>
+            <div style={fieldLabelStyle}>候选截断长度 (abbreviate)</div>
+            <input
+              type="number"
+              min={0}
+              max={200}
+              value={styleConfig.candidate_abbreviate_length ?? 30}
+              onChange={(e) =>
+                updateStyle({ candidate_abbreviate_length: parseInt(e.target.value, 10) || 0 })
+              }
+              style={numInputStyle}
+            />
+          </div>
+        </div>
+      </div>
+
+      {/* 3. 字体与渲染 */}
+      <div className="glass-panel" style={{ padding: '20px', borderRadius: '8px', display: 'flex', flexDirection: 'column', gap: '14px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '15px', fontWeight: 700, color: 'var(--text-main)' }}>
+            <Type size={17} color="var(--accent)" />
+            <span>3. 字体与渲染</span>
+          </div>
+          <button
+            type="button"
+            className="win11-btn"
+            onClick={() => setShowFontPicker((v) => !v)}
+          >
+            <Search size={13} />
+            {showFontPicker ? '收起本机字体库' : `浏览本机字体 (${systemFonts.length})`}
+            {showFontPicker ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
+          </button>
+        </div>
+
+        {/* 主字体 + 字号 + 抗锯齿 */}
+        <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr 1fr', gap: '12px', alignItems: 'end' }}>
+          <div>
+            <div style={fieldLabelStyle}>主候选字体 (font_face)</div>
+            <input
+              type="text"
+              value={styleConfig.font_face}
+              onChange={(e) => updateStyle({ font_face: e.target.value })}
+              placeholder="Microsoft YaHei UI"
+              style={numInputStyle}
+            />
+          </div>
+          <div>
+            <div style={{ ...fieldLabelStyle, display: 'flex', justifyContent: 'space-between' }}>
+              <span>候选字号 (font_point)</span>
+              <span className="mono" style={{ color: 'var(--accent)' }}>{styleConfig.font_point} pt</span>
+            </div>
+            <input
+              type="range"
+              min={9}
+              max={24}
+              value={styleConfig.font_point}
+              onChange={(e) => updateStyle({ font_point: parseInt(e.target.value, 10) })}
+              style={{ width: '100%', accentColor: 'var(--accent)', cursor: 'pointer', marginBottom: '6px' }}
+            />
+          </div>
+          <div>
+            <div style={fieldLabelStyle}>抗锯齿模式 (antialias_mode)</div>
+            <select
+              value={styleConfig.antialias_mode ?? 'grayscale'}
+              onChange={(e) => updateStyle({ antialias_mode: e.target.value })}
+              style={selectStyle}
+            >
+              <option value="grayscale">灰度抗锯齿 (grayscale)</option>
+              <option value="cleartype">ClearType 次像素</option>
+              <option value="default">跟随系统 (default)</option>
+              <option value="aliased">无抗锯齿 (aliased)</option>
+            </select>
+          </div>
+        </div>
+
+        {/* 可展开本机字体搜索列表 */}
+        {showFontPicker && (
+          <div
+            style={{
+              padding: '12px',
+              borderRadius: '8px',
+              backgroundColor: 'var(--bg-secondary)',
+              border: '1px solid var(--border)',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '8px',
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', position: 'relative' }}>
+              <Search size={13} style={{ position: 'absolute', left: '10px', color: 'var(--text-dim)' }} />
+              <input
+                type="text"
+                value={fontSearch}
+                onChange={(e) => setFontSearch(e.target.value)}
+                placeholder="搜索本机已安装字体..."
+                style={{ ...numInputStyle, paddingLeft: '30px' }}
+              />
+              {fontSearch && (
+                <button type="button" className="win11-btn" onClick={() => setFontSearch('')}>
+                  清空
+                </button>
+              )}
+            </div>
+            <div
+              style={{
+                overflowY: 'auto',
+                display: 'grid',
+                gridTemplateColumns: 'repeat(auto-fill, minmax(170px, 1fr))',
+                gap: '6px',
+                maxHeight: '190px',
+              }}
+            >
+              {filteredFonts.map((fontName) => {
+                const isSelected = primaryFontLower === fontName.toLowerCase();
                 return (
-                  <div
-                    key={item.key}
+                  <button
+                    key={fontName}
+                    type="button"
+                    onClick={() => applyPrimaryFont(fontName)}
                     style={{
+                      padding: '6px 10px',
+                      borderRadius: '6px',
+                      textAlign: 'left',
+                      backgroundColor: isSelected ? 'var(--accent-glow)' : 'var(--bg-elevated)',
+                      border: isSelected ? '1px solid var(--accent)' : '1px solid var(--border)',
+                      color: isSelected ? 'var(--accent)' : 'var(--text-main)',
+                      fontSize: '12px',
+                      fontWeight: isSelected ? 700 : 500,
+                      cursor: 'pointer',
                       display: 'flex',
                       alignItems: 'center',
                       justifyContent: 'space-between',
-                      gap: '10px',
-                      padding: '8px 12px',
-                      borderRadius: '8px',
-                      backgroundColor: 'var(--bg-tertiary)',
-                      border: '1px solid var(--border)',
-                      minWidth: 0,
+                      gap: '6px',
+                      overflow: 'hidden',
+                      fontFamily: fontName,
                     }}
+                    title={fontName}
                   >
-                    <div style={{ minWidth: 0 }}>
-                      <div style={{ fontSize: '13px', fontWeight: 600, color: 'var(--text-main)' }}>{item.label}</div>
-                      <div style={{ fontSize: '11px', color: 'var(--text-dim)' }}>{item.desc}</div>
-                    </div>
-
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexShrink: 0 }}>
-                      {/* 点击色块直接调出原生取色板 */}
-                      <input
-                        type="color"
-                        value={toValidHex(hexVal)}
-                        onChange={(e) => {
-                          let nextVal = e.target.value;
-                          if (item.key === 'shadow_color') {
-                            const existingClean = hexVal.replace(/[^0-9a-fA-F]/g, '');
-                            const alphaHex = existingClean.length === 8 ? existingClean.slice(6, 8) : '22';
-                            nextVal = `${nextVal}${alphaHex}`;
-                          }
-                          updateColor(item.key, nextVal);
-                        }}
-                        style={{
-                          width: '32px',
-                          height: '32px',
-                          borderRadius: '6px',
-                          border: '1px solid var(--border)',
-                          cursor: 'pointer',
-                          backgroundColor: 'transparent',
-                          padding: 0,
-                        }}
-                        title={`点击调取 ${item.label} 调色盘`}
-                      />
-
-                      {/* 十六进制代码显示输入框 */}
-                      <input
-                        type="text"
-                        value={hexVal}
-                        onChange={(e) => updateColor(item.key, e.target.value)}
-                        className="mono"
-                        style={{
-                          width: '90px',
-                          padding: '6px 8px',
-                          borderRadius: '6px',
-                          backgroundColor: 'var(--bg-elevated)',
-                          color: '#38bdf8',
-                          border: '1px solid var(--border)',
-                          fontSize: '12px',
-                          textAlign: 'center',
-                          outline: 'none',
-                        }}
-                      />
-                    </div>
-                  </div>
+                    <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                      {fontName}
+                    </span>
+                    {isSelected && <Check size={12} style={{ flexShrink: 0 }} />}
+                  </button>
                 );
               })}
             </div>
           </div>
-        </div>
+        )}
 
-        {/* 其余外观卡片：两列对称排布，每行起止对齐、无长短悬空 */}
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '18px', alignItems: 'stretch' }}>
-        {/* 字体与字号 */}
-        <div className="glass-panel glow-card" style={{ padding: '22px', borderRadius: '14px', display: 'flex', flexDirection: 'column', gap: '18px' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '10px', fontSize: '16px', fontWeight: 700, color: 'var(--text-main)' }}>
-            <Type size={17} color="var(--accent)" />
-            <span>2. 字体系列与字号大小</span>
-          </div>
-
-          <div>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '8px' }}>
-              <label style={{ fontSize: '13px', color: 'var(--text-muted)', fontWeight: 600 }}>
-                输入法显示字体 (font_face)
-              </label>
-              <button
-                type="button"
-                onClick={() => setShowFontPicker(!showFontPicker)}
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '5px',
-                  fontSize: '11px',
-                  color: '#38bdf8',
-                  background: 'transparent',
-                  border: 'none',
-                  cursor: 'pointer',
-                  fontWeight: 600,
-                  padding: '2px 6px',
-                }}
-              >
-                <Search size={13} />
-                {showFontPicker ? '收起系统字体库' : `浏览系统字体库 (${systemFonts.length})`}
-                {showFontPicker ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
-              </button>
-            </div>
-
-            {/* 自定义字体输入框 */}
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-              <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
-                <input
-                  type="text"
-                  value={styleConfig.font_face}
-                  onChange={(e) => updateStyle({ font_face: e.target.value })}
-                  placeholder="键入系统字体名，如 Microsoft YaHei UI 或 霞鹜文楷"
-                  style={{
-                    flex: 1,
-                    padding: '10px 14px',
-                    borderRadius: '8px',
-                    backgroundColor: 'var(--bg-elevated)',
-                    color: 'var(--text-main)',
-                    border: '1px solid var(--border)',
-                    fontSize: '14px',
-                    outline: 'none',
-                    boxSizing: 'border-box',
-                  }}
-                />
-                {styleConfig.font_face.includes(',') && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const first = styleConfig.font_face.split(',')[0].trim();
-                      updateStyle({ font_face: first || 'Microsoft YaHei UI' });
-                    }}
-                    style={{
-                      whiteSpace: 'nowrap',
-                      padding: '8px 12px',
-                      borderRadius: '8px',
-                      backgroundColor: 'rgba(56, 189, 248, 0.15)',
-                      color: '#38bdf8',
-                      border: '1px solid rgba(56, 189, 248, 0.3)',
-                      fontSize: '12px',
-                      fontWeight: 600,
-                      cursor: 'pointer',
-                    }}
-                    title="点击将复合回退链简化为单一字体"
-                  >
-                    简化为单字体
-                  </button>
-                )}
-              </div>
-
-              <div style={{ fontSize: '12px', color: 'var(--text-muted)', lineHeight: '1.6' }}>
-                💡 <strong>提示：</strong>通常只需选择<strong>单个主字体</strong>（直接点击下方字体卡片即可一键切换）。小狼毫亦高级支持用逗号分隔的中西文回退链（如 <span className="mono" style={{ color: '#38bdf8' }}>Segoe UI, Microsoft YaHei UI</span>）。
-              </div>
-            </div>
-
-            {/* 可展开的系统已安装字体搜索库 */}
-            {showFontPicker && (
-              <div
-                style={{
-                  marginTop: '12px',
-                  padding: '14px',
-                  borderRadius: '10px',
-                  backgroundColor: 'var(--bg-secondary)',
-                  border: '1px solid var(--border)',
-                  maxHeight: '260px',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  gap: '10px',
-                }}
-              >
-                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', position: 'relative' }}>
-                  <Search size={14} style={{ position: 'absolute', left: '10px', color: '#94a3b8' }} />
-                  <input
-                    type="text"
-                    value={fontSearch}
-                    onChange={(e) => setFontSearch(e.target.value)}
-                    placeholder="快速搜索本机安装字体..."
-                    style={{
-                      width: '100%',
-                      padding: '7px 12px 7px 32px',
-                      borderRadius: '6px',
-                      backgroundColor: 'var(--bg-tertiary)',
-                      border: '1px solid var(--border)',
-                      color: 'var(--text-main)',
-                      fontSize: '12px',
-                      outline: 'none',
-                    }}
-                  />
-                  {fontSearch && (
-                    <button
-                      type="button"
-                      onClick={() => setFontSearch('')}
-                      style={{ fontSize: '11px', color: '#94a3b8', background: 'none', border: 'none', cursor: 'pointer' }}
-                    >
-                      清空
-                    </button>
-                  )}
-                </div>
-
-                <div
-                  style={{
-                    overflowY: 'auto',
-                    display: 'grid',
-                    gridTemplateColumns: 'repeat(auto-fill, minmax(160px, 1fr))',
-                    gap: '6px',
-                    paddingRight: '4px',
-                    maxHeight: '190px',
-                  }}
-                >
-                  {filteredFonts.map((fontName) => {
-                    const isSelected = styleConfig.font_face.trim().toLowerCase() === fontName.toLowerCase();
-                    return (
-                      <button
-                        key={fontName}
-                        type="button"
-                        onClick={() => {
-                          applyPrimaryFont(fontName);
-                        }}
-                        style={{
-                          padding: '7px 10px',
-                          borderRadius: '6px',
-                          textAlign: 'left',
-                          backgroundColor: isSelected ? 'var(--accent-glow)' : 'var(--bg-elevated)',
-                          border: isSelected ? '1px solid var(--accent)' : '1px solid var(--border)',
-                          color: isSelected ? 'var(--accent)' : 'var(--text-main)',
-                          fontSize: '12px',
-                          fontWeight: isSelected ? 700 : 500,
-                          cursor: 'pointer',
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'space-between',
-                          gap: '6px',
-                          overflow: 'hidden',
-                          fontFamily: fontName,
-                        }}
-                        title={fontName}
-                      >
-                        <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                          {fontName}
-                        </span>
-                        {isSelected && <Check size={13} style={{ flexShrink: 0 }} />}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-            )}
-
-            {/* 常用精品中英文字体快捷推荐 */}
-            <div style={{ marginTop: '10px' }}>
-              <div style={{ fontSize: '11px', color: '#94a3b8', marginBottom: '6px', fontWeight: 600 }}>
-                常用精品字体快速切换（点击即选单一主字体）：
-              </div>
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
-                {[
-                  'Microsoft YaHei UI',
-                  'HarmonyOS Sans SC',
-                  '霞鹜文楷',
-                  'LXGW WenKai',
-                  'Segoe UI',
-                  'DengXian',
-                  'PingFang SC',
-                  '思源黑体',
-                  'Fira Code',
-                  'Cascadia Code',
-                ].map((f) => {
-                  const isCurrent = styleConfig.font_face.trim().toLowerCase().startsWith(f.toLowerCase());
-                  const isInstalled = systemFonts.length === 0 || systemFonts.some((sf) => sf.toLowerCase() === f.toLowerCase());
-                  return (
-                    <button
-                      key={f}
-                      type="button"
-                      title={isInstalled ? `切换到 ${f}` : `本机尚未安装 ${f}，选中后小狼毫会回退到系统默认字体`}
-                      onClick={() => applyPrimaryFont(f)}
-                      style={{
-                        fontSize: '11px',
-                        fontWeight: isCurrent ? 700 : 500,
-                        padding: '4px 10px',
-                        borderRadius: '6px',
-                        backgroundColor: isCurrent ? 'var(--accent-glow)' : 'var(--bg-elevated)',
-                        color: isCurrent ? 'var(--accent)' : (isInstalled ? 'var(--text-main)' : 'var(--text-dim)'),
-                        border: isCurrent ? '1px solid var(--accent)' : '1px solid var(--border)',
-                        opacity: isInstalled ? 1 : 0.65,
-                        cursor: 'pointer',
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: '4px',
-                      }}
-                    >
-                      {isCurrent && <Check size={12} />}
-                      {f}
-                      {!isInstalled && <span style={{ fontSize: '10px', color: '#f59e0b' }}>(未安装)</span>}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          </div>
-
-          <div>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px', gap: '8px' }}>
-              <label style={{ fontSize: '13px', color: 'var(--text-muted)', fontWeight: 600, whiteSpace: 'nowrap' }}>候选字号 (font_point)</label>
-              <span style={{ fontSize: '14px', color: '#fbbf24', fontWeight: 700, whiteSpace: 'nowrap', flexShrink: 0 }}>{styleConfig.font_point}&nbsp;pt</span>
-            </div>
-            <input
-              type="range"
-              min="10"
-              max="28"
-              value={styleConfig.font_point}
-              onChange={(e) => updateStyle({ font_point: parseInt(e.target.value) || 14 })}
-              style={{ width: '100%', accentColor: '#fbbf24', cursor: 'pointer' }}
-            />
-          </div>
-
-          {/* 拼音/释义/注释 (Comment) 字体与字号 */}
-          <div style={{ paddingTop: '14px', borderTop: '1px solid var(--border)', display: 'flex', flexDirection: 'column', gap: '12px' }}>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-                <span style={{ fontSize: '14px', fontWeight: 700, color: 'var(--text-main)', whiteSpace: 'nowrap' }}>拼音 / 释义字号 (comment_font_point)</span>
-                <span style={{ fontSize: '11px', padding: '2px 8px', borderRadius: '4px', backgroundColor: 'rgba(56, 189, 248, 0.15)', color: '#38bdf8', fontWeight: 600, whiteSpace: 'nowrap', flexShrink: 0 }}>
-                  小狼毫原生
-                </span>
-              </div>
-              <span style={{ fontSize: '14px', color: '#38bdf8', fontWeight: 700, whiteSpace: 'nowrap', flexShrink: 0 }}>{styleConfig.comment_font_point ?? 12}&nbsp;pt</span>
-            </div>
-            <input
-              type="range"
-              min="8"
-              max="24"
-              value={styleConfig.comment_font_point ?? 12}
-              onChange={(e) => updateStyle({ comment_font_point: parseInt(e.target.value) || 12 })}
-              style={{ width: '100%', accentColor: '#38bdf8', cursor: 'pointer' }}
-            />
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <label style={{ fontSize: '12px', color: 'var(--text-muted)' }}>独立拼音/释义字体 (comment_font_face)</label>
-                {styleConfig.comment_font_face && (
-                  <button
-                    type="button"
-                    onClick={() => updateStyle({ comment_font_face: undefined })}
-                    style={{ fontSize: '11px', color: '#94a3b8', background: 'none', border: 'none', cursor: 'pointer' }}
-                  >
-                    重置为继承主字体
-                  </button>
-                )}
-              </div>
-              <input
-                type="text"
-                value={styleConfig.comment_font_face || ''}
-                onChange={(e) => updateStyle({ comment_font_face: e.target.value.trim() ? e.target.value : undefined })}
-                placeholder="留空默认跟随主候选字体，可设为 Segoe UI、Cascadia Code、霞鹜文楷等"
-                style={{
-                  padding: '8px 12px',
-                  borderRadius: '6px',
-                  backgroundColor: 'var(--bg-elevated)',
-                  color: 'var(--text-main)',
-                  border: '1px solid var(--border)',
-                  fontSize: '13px',
-                  outline: 'none',
-                }}
-              />
-            </div>
-          </div>
-
-          {/* 序号标签 (Label) 字体与字号 */}
-          <div style={{ paddingTop: '14px', borderTop: '1px solid var(--border)', display: 'flex', flexDirection: 'column', gap: '12px' }}>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-                <span style={{ fontSize: '14px', fontWeight: 700, color: 'var(--text-main)', whiteSpace: 'nowrap' }}>序号标签字号 (label_font_point)</span>
-                <span style={{ fontSize: '11px', padding: '2px 8px', borderRadius: '4px', backgroundColor: 'rgba(52, 211, 153, 0.15)', color: '#34d399', fontWeight: 600, whiteSpace: 'nowrap', flexShrink: 0 }}>
-                  1. 2. 3. 序号
-                </span>
-              </div>
-              <span style={{ fontSize: '14px', color: '#34d399', fontWeight: 700, whiteSpace: 'nowrap', flexShrink: 0 }}>{styleConfig.label_font_point ?? 12}&nbsp;pt</span>
-            </div>
-            <input
-              type="range"
-              min="8"
-              max="24"
-              value={styleConfig.label_font_point ?? 12}
-              onChange={(e) => updateStyle({ label_font_point: parseInt(e.target.value) || 12 })}
-              style={{ width: '100%', accentColor: '#34d399', cursor: 'pointer' }}
-            />
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <label style={{ fontSize: '12px', color: 'var(--text-muted)' }}>独立序号字体 (label_font_face)</label>
-                {styleConfig.label_font_face && (
-                  <button
-                    type="button"
-                    onClick={() => updateStyle({ label_font_face: undefined })}
-                    style={{ fontSize: '11px', color: '#94a3b8', background: 'none', border: 'none', cursor: 'pointer' }}
-                  >
-                    重置为继承主字体
-                  </button>
-                )}
-              </div>
+        {/* 次级字体与行距微调（默认收起） */}
+        <details style={{ borderTop: '1px solid var(--border)', paddingTop: '12px' }}>
+          <summary style={{ cursor: 'pointer', fontSize: '13px', fontWeight: 600, color: 'var(--text-main)', userSelect: 'none' }}>
+            序号 / 注释独立字体与行距微调
+          </summary>
+          <div style={{ marginTop: '12px', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '12px' }}>
+            <div>
+              <div style={fieldLabelStyle}>序号字体 (label_font_face)</div>
               <input
                 type="text"
                 value={styleConfig.label_font_face || ''}
                 onChange={(e) => updateStyle({ label_font_face: e.target.value.trim() ? e.target.value : undefined })}
-                placeholder="留空默认跟随主候选字体，可设为 Segoe UI、Consolas 等"
-                style={{
-                  padding: '8px 12px',
-                  borderRadius: '6px',
-                  backgroundColor: 'var(--bg-elevated)',
-                  color: 'var(--text-main)',
-                  border: '1px solid var(--border)',
-                  fontSize: '13px',
-                  outline: 'none',
-                }}
+                placeholder="留空跟随主字体"
+                style={numInputStyle}
               />
             </div>
-          </div>
-        </div>
-
-        {/* 窗口内边距与间距排版设置 (Layout) */}
-        <div className="glass-panel glow-card" style={{ padding: '22px', borderRadius: '14px', display: 'flex', flexDirection: 'column', gap: '18px', order: 4 }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '10px', fontSize: '16px', fontWeight: 700, color: 'var(--text-main)' }}>
-            <Sliders size={17} color="var(--accent)" />
-            <span>5. 窗口内边距与间距排版</span>
-          </div>
-
-          {/* 水平边距 */}
-          <div>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '12px', marginBottom: '8px' }}>
-              <div style={{ minWidth: 0 }}>
-                <label style={{ fontSize: '13px', color: 'var(--text-muted)', fontWeight: 600 }}>窗口水平内边距 (margin_x)</label>
-                <div style={{ fontSize: '11px', color: 'var(--text-dim)' }}>候选窗左右两侧距离内容的留白距离</div>
-              </div>
-              <span style={{ fontSize: '14px', color: '#06b6d4', fontWeight: 700, whiteSpace: 'nowrap', flexShrink: 0 }}>{styleConfig.margin_x ?? 12} px</span>
+            <div>
+              <div style={fieldLabelStyle}>序号字号 (label_font_point)</div>
+              <input
+                type="number"
+                min={8}
+                max={24}
+                value={styleConfig.label_font_point ?? Math.max(10, styleConfig.font_point - 1)}
+                onChange={(e) => updateStyle({ label_font_point: parseInt(e.target.value, 10) || 10 })}
+                style={numInputStyle}
+              />
             </div>
-            <input
-              type="range"
-              min="0"
-              max="32"
-              value={styleConfig.margin_x ?? 12}
-              onChange={(e) => updateStyle({ margin_x: parseInt(e.target.value) || 0 })}
-              style={{ width: '100%', accentColor: '#06b6d4', cursor: 'pointer' }}
-            />
-          </div>
-
-          {/* 垂直边距 */}
-          <div>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '12px', marginBottom: '8px' }}>
-              <div style={{ minWidth: 0 }}>
-                <label style={{ fontSize: '13px', color: 'var(--text-muted)', fontWeight: 600 }}>窗口垂直内边距 (margin_y)</label>
-                <div style={{ fontSize: '11px', color: 'var(--text-dim)' }}>候选窗上下两侧距离内容的留白距离</div>
-              </div>
-              <span style={{ fontSize: '14px', color: '#06b6d4', fontWeight: 700, whiteSpace: 'nowrap', flexShrink: 0 }}>{styleConfig.margin_y ?? 8} px</span>
+            <div>
+              <div style={fieldLabelStyle}>注释/拼音字体 (comment_font_face)</div>
+              <input
+                type="text"
+                value={styleConfig.comment_font_face || ''}
+                onChange={(e) => updateStyle({ comment_font_face: e.target.value.trim() ? e.target.value : undefined })}
+                placeholder="留空跟随主字体"
+                style={numInputStyle}
+              />
             </div>
-            <input
-              type="range"
-              min="0"
-              max="32"
-              value={styleConfig.margin_y ?? 8}
-              onChange={(e) => updateStyle({ margin_y: parseInt(e.target.value) || 0 })}
-              style={{ width: '100%', accentColor: '#06b6d4', cursor: 'pointer' }}
-            />
-          </div>
-
-          {/* 候选词条间距 */}
-          <div>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '12px', marginBottom: '8px' }}>
-              <div style={{ minWidth: 0 }}>
-                <label style={{ fontSize: '13px', color: 'var(--text-muted)', fontWeight: 600 }}>候选词条间距 (candidate_spacing)</label>
-                <div style={{ fontSize: '11px', color: 'var(--text-dim)' }}>横排时为候选词水平间距，竖排时为行与行垂直间距</div>
-              </div>
-              <span style={{ fontSize: '14px', color: '#06b6d4', fontWeight: 700, whiteSpace: 'nowrap', flexShrink: 0 }}>{styleConfig.candidate_spacing ?? 12} px</span>
+            <div>
+              <div style={fieldLabelStyle}>注释字号 (comment_font_point)</div>
+              <input
+                type="number"
+                min={8}
+                max={24}
+                value={styleConfig.comment_font_point ?? Math.max(10, styleConfig.font_point - 1)}
+                onChange={(e) => updateStyle({ comment_font_point: parseInt(e.target.value, 10) || 10 })}
+                style={numInputStyle}
+              />
             </div>
-            <input
-              type="range"
-              min="0"
-              max="30"
-              value={styleConfig.candidate_spacing ?? 12}
-              onChange={(e) => updateStyle({ candidate_spacing: parseInt(e.target.value) || 0 })}
-              style={{ width: '100%', accentColor: '#06b6d4', cursor: 'pointer' }}
-            />
-          </div>
-
-          {/* 编码与候选间距 */}
-          <div>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '12px', marginBottom: '8px' }}>
-              <div style={{ minWidth: 0 }}>
-                <label style={{ fontSize: '13px', color: 'var(--text-muted)', fontWeight: 600 }}>编码与候选间距 (spacing)</label>
-                <div style={{ fontSize: '11px', color: styleConfig.inline_preedit ? 'var(--accent-amber)' : 'var(--text-dim)' }}>
-                  {styleConfig.inline_preedit
-                    ? '当前已开启行内预编辑（框内无编码区），关闭行内预编辑后此间距才生效'
-                    : '输入中的拼音编码区与下方/右侧候选词区域的距离'}
-                </div>
-              </div>
-              <span style={{ fontSize: '14px', color: '#06b6d4', fontWeight: 700, whiteSpace: 'nowrap', flexShrink: 0 }}>{styleConfig.spacing ?? 10} px</span>
-            </div>
-            <input
-              type="range"
-              min="0"
-              max="30"
-              value={styleConfig.spacing ?? 10}
-              onChange={(e) => updateStyle({ spacing: parseInt(e.target.value) || 0 })}
-              style={{ width: '100%', accentColor: '#06b6d4', cursor: 'pointer' }}
-            />
-          </div>
-        </div>
-
-        {/* 边框、圆角与阴影设置 */}
-        <div className="glass-panel glow-card" style={{ padding: '22px', borderRadius: '14px', display: 'flex', flexDirection: 'column', gap: '18px', order: 2 }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '10px', fontSize: '16px', fontWeight: 700, color: 'var(--text-main)' }}>
-            <Square size={17} color="var(--accent)" />
-            <span>3. 圆角、边框、阴影与行内预编辑</span>
-          </div>
-
-          {/* 窗口圆角 */}
-          <div>
-            <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '8px' }}>
-              <label style={{ fontSize: '13px', color: 'var(--text-muted)', fontWeight: 600 }}>候选窗口圆角 (corner_radius)</label>
-              <span style={{ fontSize: '14px', color: '#c084fc', fontWeight: 700 }}>{styleConfig.corner_radius} px</span>
-            </div>
-            <input
-              type="range"
-              min="0"
-              max="20"
-              value={styleConfig.corner_radius}
-              onChange={(e) => updateStyle({ corner_radius: parseInt(e.target.value) || 0 })}
-              style={{ width: '100%', accentColor: '#c084fc', cursor: 'pointer' }}
-            />
-          </div>
-
-          {/* 高亮候选背景圆角 */}
-          <div>
-            <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '8px' }}>
-              <div>
-                <label style={{ fontSize: '13px', color: 'var(--text-muted)', fontWeight: 600 }}>高亮项背景圆角 (hilited_corner_radius)</label>
-                <div style={{ fontSize: '11px', color: 'var(--text-dim)' }}>首选词/当前光标高亮条底色的圆润程度</div>
-              </div>
-              <span style={{ fontSize: '14px', color: '#c084fc', fontWeight: 700 }}>{styleConfig.hilited_corner_radius ?? 4} px</span>
-            </div>
-            <input
-              type="range"
-              min="0"
-              max="16"
-              value={styleConfig.hilited_corner_radius ?? 4}
-              onChange={(e) => updateStyle({ hilited_corner_radius: parseInt(e.target.value) || 0 })}
-              style={{ width: '100%', accentColor: '#c084fc', cursor: 'pointer' }}
-            />
-          </div>
-
-          {/* 外边框宽度 */}
-          <div>
-            <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '8px' }}>
-              <label style={{ fontSize: '13px', color: 'var(--text-muted)', fontWeight: 600 }}>外边框宽度 (border_width)</label>
-              <span style={{ fontSize: '14px', color: '#c084fc', fontWeight: 700 }}>{styleConfig.border_width} px</span>
-            </div>
-            <input
-              type="range"
-              min="0"
-              max="5"
-              value={styleConfig.border_width}
-              onChange={(e) => updateStyle({ border_width: parseInt(e.target.value) || 0 })}
-              style={{ width: '100%', accentColor: '#c084fc', cursor: 'pointer' }}
-            />
-          </div>
-
-          {/* 窗口弥散投影阴影 */}
-          <div>
-            <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '8px' }}>
-              <div>
-                <label style={{ fontSize: '13px', color: 'var(--text-muted)', fontWeight: 600 }}>窗口投影阴影 (shadow_radius)</label>
-                <div style={{ fontSize: '11px', color: 'var(--text-dim)' }}>窗口周围立体环境光弥散阴影半径</div>
-              </div>
-              <span style={{ fontSize: '14px', color: '#38bdf8', fontWeight: 700 }}>{styleConfig.shadow_radius ?? 0} px</span>
-            </div>
-            <input
-              type="range"
-              min="0"
-              max="20"
-              value={styleConfig.shadow_radius ?? 0}
-              onChange={(e) => updateStyle({ shadow_radius: parseInt(e.target.value) || 0 })}
-              style={{ width: '100%', accentColor: '#38bdf8', cursor: 'pointer' }}
-            />
-          </div>
-
-          {/* 行内预编辑开关与即时状态反馈 */}
-          <div style={{ paddingTop: '14px', borderTop: '1px solid var(--border)', display: 'flex', flexDirection: 'column', gap: '10px' }}>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-              <div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-                  <span style={{ fontSize: '14px', fontWeight: 700, color: 'var(--text-main)', whiteSpace: 'nowrap' }}>行内预编辑 (inline_preedit)</span>
-                  <span
-                    style={{
-                      fontSize: '11px',
-                      padding: '2px 8px',
-                      borderRadius: '4px',
-                      fontWeight: 600,
-                      whiteSpace: 'nowrap',
-                      flexShrink: 0,
-                      backgroundColor: styleConfig.inline_preedit ? 'rgba(56, 189, 248, 0.15)' : 'rgba(251, 191, 36, 0.15)',
-                      color: styleConfig.inline_preedit ? '#38bdf8' : '#fbbf24',
-                      border: styleConfig.inline_preedit ? '1px solid rgba(56, 189, 248, 0.3)' : '1px solid rgba(251, 191, 36, 0.3)',
-                    }}
-                  >
-                    {styleConfig.inline_preedit ? '已开启 · 嵌入光标处' : '已关闭 · 框内顶部显示'}
-                  </span>
-                </div>
-                <div style={{ fontSize: '12px', color: 'var(--text-dim)', marginTop: '3px' }}>
-                  {styleConfig.inline_preedit
-                    ? '输入中的拼音编码（如 wusong）直接内嵌在宿主程序光标处，候选框仅呈现候选词列表'
-                    : '宿主程序光标处不插入字母，小狼毫浮窗顶部常驻显示正在输入的拼音编码'}
-                </div>
-              </div>
-              <label className="toggle-switch">
+            <div>
+              <div style={fieldLabelStyle}>行距 / 基线偏移 (linespacing / baseline)</div>
+              <div style={{ display: 'flex', gap: '6px' }}>
                 <input
-                  type="checkbox"
-                  checked={styleConfig.inline_preedit}
-                  onChange={(e) => updateStyle({ inline_preedit: e.target.checked })}
+                  type="number"
+                  placeholder="行距"
+                  value={styleConfig.linespacing ?? ''}
+                  onChange={(e) =>
+                    updateStyle({ linespacing: e.target.value !== '' ? parseInt(e.target.value, 10) : undefined })
+                  }
+                  style={numInputStyle}
                 />
-                <span className="slider"></span>
-              </label>
-            </div>
-
-            {/* 即时图示小卡片 */}
-            <div
-              style={{
-                backgroundColor: 'var(--bg-tertiary)',
-                borderRadius: '8px',
-                padding: '10px 14px',
-                border: '1px solid var(--border)',
-                display: 'flex',
-                flexDirection: 'column',
-                gap: '4px',
-                fontSize: '12px',
-              }}
-            >
-              <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap', color: 'var(--text-muted)' }}>
-                <span style={{ color: 'var(--text-dim)', flexShrink: 0 }}>当前显示形式：</span>
-                {styleConfig.inline_preedit ? (
-                  <span>
-                    编辑器光标处显示 <span className="mono" style={{ color: '#38bdf8', fontWeight: 700 }}>[wusong]</span> ➔ 候选框显示 <span style={{ color: 'var(--text-main)' }}>[1. 雾凇  2. 务必]</span>
-                  </span>
-                ) : (
-                  <span>
-                    编辑器无字母 ➔ 候选框顶显示 <span className="mono" style={{ color: '#fbbf24', fontWeight: 700 }}>[输入: wusong]</span> 并在下方排布候选词
-                  </span>
-                )}
+                <input
+                  type="number"
+                  placeholder="基线"
+                  value={styleConfig.baseline ?? ''}
+                  onChange={(e) =>
+                    updateStyle({ baseline: e.target.value !== '' ? parseInt(e.target.value, 10) : undefined })
+                  }
+                  style={numInputStyle}
+                />
               </div>
-              <span style={{ fontSize: '11px', color: 'var(--text-dim)' }}>修改后点击右上角「保存并重新部署」生效</span>
             </div>
+          </div>
+        </details>
+      </div>
+
+      {/* 4. 几何尺寸、圆角与阴影 */}
+      <div className="glass-panel" style={{ padding: '20px', borderRadius: '8px', display: 'flex', flexDirection: 'column', gap: '16px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '15px', fontWeight: 700, color: 'var(--text-main)' }}>
+          <Square size={17} color="var(--accent)" />
+          <span>4. 几何尺寸、圆角与阴影</span>
+        </div>
+
+        {/* 边距与间距 */}
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '12px' }}>
+          <div>
+            <div style={{ ...fieldLabelStyle, display: 'flex', justifyContent: 'space-between' }}>
+              <span>窗口水平边距 (margin_x)</span>
+              <span className="mono" style={{ color: 'var(--accent)' }}>{styleConfig.margin_x ?? 12} px</span>
+            </div>
+            <input
+              type="range"
+              min={0}
+              max={32}
+              value={styleConfig.margin_x ?? 12}
+              onChange={(e) => updateStyle({ margin_x: parseInt(e.target.value, 10) })}
+              style={{ width: '100%', accentColor: 'var(--accent)', cursor: 'pointer' }}
+            />
+          </div>
+          <div>
+            <div style={{ ...fieldLabelStyle, display: 'flex', justifyContent: 'space-between' }}>
+              <span>窗口垂直边距 (margin_y)</span>
+              <span className="mono" style={{ color: 'var(--accent)' }}>{styleConfig.margin_y ?? 8} px</span>
+            </div>
+            <input
+              type="range"
+              min={0}
+              max={24}
+              value={styleConfig.margin_y ?? 8}
+              onChange={(e) => updateStyle({ margin_y: parseInt(e.target.value, 10) })}
+              style={{ width: '100%', accentColor: 'var(--accent)', cursor: 'pointer' }}
+            />
+          </div>
+          <div>
+            <div style={{ ...fieldLabelStyle, display: 'flex', justifyContent: 'space-between' }}>
+              <span>候选词间距 (candidate_spacing)</span>
+              <span className="mono" style={{ color: 'var(--accent)' }}>{styleConfig.candidate_spacing ?? 16} px</span>
+            </div>
+            <input
+              type="range"
+              min={4}
+              max={36}
+              value={styleConfig.candidate_spacing ?? 16}
+              onChange={(e) => updateStyle({ candidate_spacing: parseInt(e.target.value, 10) })}
+              style={{ width: '100%', accentColor: 'var(--accent)', cursor: 'pointer' }}
+            />
+          </div>
+          <div>
+            <div style={{ ...fieldLabelStyle, display: 'flex', justifyContent: 'space-between' }}>
+              <span>编码与候选间距 (spacing)</span>
+              <span className="mono" style={{ color: 'var(--accent)' }}>{styleConfig.spacing ?? 6} px</span>
+            </div>
+            <input
+              type="range"
+              min={0}
+              max={24}
+              value={styleConfig.spacing ?? 6}
+              onChange={(e) => updateStyle({ spacing: parseInt(e.target.value, 10) })}
+              style={{ width: '100%', accentColor: 'var(--accent)', cursor: 'pointer' }}
+            />
           </div>
         </div>
 
-        {/* 左下列组合：排列布局与候选词个数 + 小狼毫 Windows 系统与交互集成（高度与右侧「窗口内边距」自然对齐） */}
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '18px', order: 3 }}>
-          {/* 布局排版与数量 */}
-          <div className="glass-panel glow-card" style={{ padding: '22px', borderRadius: '14px', display: 'flex', flexDirection: 'column', gap: '18px' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '10px', fontSize: '16px', fontWeight: 700, color: 'var(--text-main)' }}>
-              <Layout size={17} color="var(--accent)" />
-              <span>4. 排列布局与候选词个数</span>
+        {/* 圆角、边框与阴影半径 */}
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '12px' }}>
+          <div>
+            <div style={{ ...fieldLabelStyle, display: 'flex', justifyContent: 'space-between' }}>
+              <span>窗口圆角 (corner_radius)</span>
+              <span className="mono" style={{ color: 'var(--accent)' }}>{styleConfig.corner_radius} px</span>
             </div>
-
-            <div>
-              <label style={{ display: 'block', fontSize: '13px', color: 'var(--text-muted)', marginBottom: '10px', fontWeight: 600 }}>
-                候选词排列方向 (horizontal)
-              </label>
-              <div style={{ display: 'flex', gap: '14px' }}>
-                <button
-                  type="button"
-                  onClick={() => updateStyle({ horizontal: true })}
-                  style={{
-                    flex: 1,
-                    padding: '10px 14px',
-                    borderRadius: '8px',
-                    fontSize: '14px',
-                    cursor: 'pointer',
-                    border: styleConfig.horizontal ? '1px solid #38bdf8' : '1px solid var(--border)',
-                    backgroundColor: styleConfig.horizontal ? 'rgba(56, 189, 248, 0.2)' : 'var(--bg-tertiary)',
-                    color: styleConfig.horizontal ? '#38bdf8' : 'var(--text-main)',
-                    fontWeight: styleConfig.horizontal ? 700 : 500,
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    gap: '6px',
-                  }}
-                >
-                  {styleConfig.horizontal && <Check size={16} />} 横排展示
-                </button>
-                <button
-                  type="button"
-                  onClick={() => updateStyle({ horizontal: false })}
-                  style={{
-                    flex: 1,
-                    padding: '10px 14px',
-                    borderRadius: '8px',
-                    fontSize: '14px',
-                    cursor: 'pointer',
-                    border: !styleConfig.horizontal ? '1px solid #38bdf8' : '1px solid var(--border)',
-                    backgroundColor: !styleConfig.horizontal ? 'rgba(56, 189, 248, 0.2)' : 'var(--bg-tertiary)',
-                    color: !styleConfig.horizontal ? '#38bdf8' : 'var(--text-main)',
-                    fontWeight: !styleConfig.horizontal ? 700 : 500,
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    gap: '6px',
-                  }}
-                >
-                  {!styleConfig.horizontal && <Check size={16} />} 竖排展示
-                </button>
-              </div>
+            <input
+              type="range"
+              min={0}
+              max={20}
+              value={styleConfig.corner_radius}
+              onChange={(e) => updateStyle({ corner_radius: parseInt(e.target.value, 10) })}
+              style={{ width: '100%', accentColor: 'var(--accent)', cursor: 'pointer' }}
+            />
+          </div>
+          <div>
+            <div style={{ ...fieldLabelStyle, display: 'flex', justifyContent: 'space-between' }}>
+              <span>高亮块圆角 (hilited_corner_radius)</span>
+              <span className="mono" style={{ color: 'var(--accent)' }}>{styleConfig.hilited_corner_radius ?? 4} px</span>
             </div>
+            <input
+              type="range"
+              min={0}
+              max={16}
+              value={styleConfig.hilited_corner_radius ?? 4}
+              onChange={(e) => updateStyle({ hilited_corner_radius: parseInt(e.target.value, 10) })}
+              style={{ width: '100%', accentColor: 'var(--accent)', cursor: 'pointer' }}
+            />
+          </div>
+          <div>
+            <div style={{ ...fieldLabelStyle, display: 'flex', justifyContent: 'space-between' }}>
+              <span>外边框宽度 (border_width)</span>
+              <span className="mono" style={{ color: 'var(--accent)' }}>{styleConfig.border_width} px</span>
+            </div>
+            <input
+              type="range"
+              min={0}
+              max={6}
+              value={styleConfig.border_width}
+              onChange={(e) => updateStyle({ border_width: parseInt(e.target.value, 10) })}
+              style={{ width: '100%', accentColor: 'var(--accent)', cursor: 'pointer' }}
+            />
+          </div>
+          <div>
+            <div style={{ ...fieldLabelStyle, display: 'flex', justifyContent: 'space-between' }}>
+              <span>投影阴影半径 (shadow_radius)</span>
+              <span className="mono" style={{ color: 'var(--accent)' }}>{styleConfig.shadow_radius ?? 0} px</span>
+            </div>
+            <input
+              type="range"
+              min={0}
+              max={20}
+              value={styleConfig.shadow_radius ?? 0}
+              onChange={(e) => updateStyle({ shadow_radius: parseInt(e.target.value, 10) })}
+              style={{ width: '100%', accentColor: 'var(--accent)', cursor: 'pointer' }}
+            />
+          </div>
+        </div>
 
-            <div>
-              <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '8px' }}>
-                <label style={{ fontSize: '13px', color: 'var(--text-muted)', fontWeight: 600 }}>候选词个数 (page_size)</label>
-                <span style={{ fontSize: '14px', color: '#38bdf8', fontWeight: 700 }}>{styleConfig.page_size} 个词</span>
-              </div>
+        {/* 精细几何数值（高亮内边距、阴影偏移、宽高限制） */}
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: '12px', paddingTop: '10px', borderTop: '1px solid var(--border)' }}>
+          <div>
+            <div style={fieldLabelStyle}>高亮内边距 (hilite_padding)</div>
+            <input
+              type="number"
+              min={0}
+              max={30}
+              placeholder="默认"
+              value={styleConfig.hilite_padding ?? ''}
+              onChange={(e) =>
+                updateStyle({
+                  hilite_padding: e.target.value !== '' ? parseInt(e.target.value, 10) : undefined,
+                  hilite_padding_x: undefined,
+                  hilite_padding_y: undefined,
+                })
+              }
+              style={numInputStyle}
+            />
+          </div>
+          <div>
+            <div style={fieldLabelStyle}>高亮水平/垂直内边距 (x / y)</div>
+            <div style={{ display: 'flex', gap: '6px' }}>
               <input
-                type="range"
-                min="3"
-                max="9"
-                value={styleConfig.page_size}
-                onChange={(e) => updateStyle({ page_size: parseInt(e.target.value) || 5 })}
-                style={{ width: '100%', accentColor: '#38bdf8', cursor: 'pointer' }}
+                type="number"
+                min={0}
+                max={30}
+                placeholder="x"
+                value={styleConfig.hilite_padding_x ?? ''}
+                onChange={(e) =>
+                  updateStyle({ hilite_padding_x: e.target.value !== '' ? parseInt(e.target.value, 10) : undefined })
+                }
+                style={numInputStyle}
               />
-              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '11px', color: 'var(--text-dim)', marginTop: '4px' }}>
-                <span>3</span>
-                <span>5 (经典推荐)</span>
-                <span>7</span>
-                <span>9</span>
-              </div>
+              <input
+                type="number"
+                min={0}
+                max={30}
+                placeholder="y"
+                value={styleConfig.hilite_padding_y ?? ''}
+                onChange={(e) =>
+                  updateStyle({ hilite_padding_y: e.target.value !== '' ? parseInt(e.target.value, 10) : undefined })
+                }
+                style={numInputStyle}
+              />
             </div>
           </div>
-
-          {/* 小狼毫 Windows 系统级交互与通知选项 */}
-          <div className="glass-panel glow-card" style={{ padding: '22px', borderRadius: '14px', display: 'flex', flexDirection: 'column', gap: '18px', flex: 1 }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '10px', fontSize: '16px', fontWeight: 700, color: 'var(--text-main)' }}>
-            <Monitor size={17} color="var(--accent)" />
-            <span>6. Windows 系统集成、渲染与 0.18 高级参数</span>
+          <div>
+            <div style={fieldLabelStyle}>序号与词间距 (hilite_spacing)</div>
+            <input
+              type="number"
+              min={0}
+              max={30}
+              placeholder="默认"
+              value={styleConfig.hilite_spacing ?? ''}
+              onChange={(e) =>
+                updateStyle({ hilite_spacing: e.target.value !== '' ? parseInt(e.target.value, 10) : undefined })
+              }
+              style={numInputStyle}
+            />
           </div>
+          <div>
+            <div style={fieldLabelStyle}>阴影偏移 (offset_x / y)</div>
+            <div style={{ display: 'flex', gap: '6px' }}>
+              <input
+                type="number"
+                min={-30}
+                max={30}
+                placeholder="X"
+                value={styleConfig.shadow_offset_x ?? ''}
+                onChange={(e) =>
+                  updateStyle({ shadow_offset_x: e.target.value !== '' ? parseInt(e.target.value, 10) : undefined })
+                }
+                style={numInputStyle}
+              />
+              <input
+                type="number"
+                min={-30}
+                max={30}
+                placeholder="Y"
+                value={styleConfig.shadow_offset_y ?? ''}
+                onChange={(e) =>
+                  updateStyle({ shadow_offset_y: e.target.value !== '' ? parseInt(e.target.value, 10) : undefined })
+                }
+                style={numInputStyle}
+              />
+            </div>
+          </div>
+          <div>
+            <div style={fieldLabelStyle}>宽度限制 (min / max_width)</div>
+            <div style={{ display: 'flex', gap: '6px' }}>
+              <input
+                type="number"
+                min={0}
+                placeholder="min"
+                value={styleConfig.min_width ?? ''}
+                onChange={(e) =>
+                  updateStyle({ min_width: e.target.value !== '' ? parseInt(e.target.value, 10) : undefined })
+                }
+                style={numInputStyle}
+              />
+              <input
+                type="number"
+                min={0}
+                placeholder="max"
+                value={styleConfig.max_width ?? ''}
+                onChange={(e) =>
+                  updateStyle({ max_width: e.target.value !== '' ? parseInt(e.target.value, 10) : undefined })
+                }
+                style={numInputStyle}
+              />
+            </div>
+          </div>
+          <div>
+            <div style={fieldLabelStyle}>高度限制 (min / max_height)</div>
+            <div style={{ display: 'flex', gap: '6px' }}>
+              <input
+                type="number"
+                min={0}
+                placeholder="min"
+                value={styleConfig.min_height ?? ''}
+                onChange={(e) =>
+                  updateStyle({ min_height: e.target.value !== '' ? parseInt(e.target.value, 10) : undefined })
+                }
+                style={numInputStyle}
+              />
+              <input
+                type="number"
+                min={0}
+                placeholder="max"
+                value={styleConfig.max_height ?? ''}
+                onChange={(e) =>
+                  updateStyle({ max_height: e.target.value !== '' ? parseInt(e.target.value, 10) : undefined })
+                }
+                style={numInputStyle}
+              />
+            </div>
+          </div>
+        </div>
+      </div>
 
-          {/* 切换中英悬浮通知 */}
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+      {/* 5. 系统交互与通知 */}
+      <div className="glass-panel" style={{ padding: '20px', borderRadius: '8px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '15px', fontWeight: 700, color: 'var(--text-main)' }}>
+          <Monitor size={17} color="var(--accent)" />
+          <span>5. 系统交互与通知</span>
+        </div>
+
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '10px' }}>
+          <div style={settingRowStyle}>
             <div>
-              <div style={{ fontSize: '14px', fontWeight: 700, color: 'var(--text-main)' }}>中英文切换悬浮通知 (show_notifications)</div>
-              <div style={{ fontSize: '12px', color: 'var(--text-dim)', marginTop: '2px' }}>按快捷键切换中英文输入时，在屏幕右下角弹出 Windows 状态提示框</div>
+              <div style={{ fontSize: '13px', fontWeight: 600, color: 'var(--text-main)' }}>全局中英文状态同步 (global_ascii)</div>
+              <div style={{ fontSize: '11.5px', color: 'var(--text-dim)', marginTop: '2px' }}>所有程序共用同一中英状态，不随切窗口跳变</div>
             </div>
             <label className="toggle-switch">
               <input
                 type="checkbox"
-                checked={styleConfig.show_notifications ?? true}
-                onChange={(e) => updateStyle({ show_notifications: e.target.checked })}
-              />
-              <span className="slider"></span>
-            </label>
-          </div>
-
-          {/* 全局中英文状态同步 */}
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', paddingTop: '10px', borderTop: '1px solid var(--border)' }}>
-            <div>
-              <div style={{ fontSize: '14px', fontWeight: 700, color: 'var(--text-main)' }}>全局中英文状态同步 (global_ascii)</div>
-              <div style={{ fontSize: '12px', color: 'var(--text-dim)', marginTop: '2px' }}>开启后所有程序共用同一输入状态；关闭则各程序独立记忆中英文模式</div>
-            </div>
-            <label className="toggle-switch">
-              <input
-                type="checkbox"
-                checked={styleConfig.global_ascii ?? false}
+                checked={Boolean(styleConfig.global_ascii)}
                 onChange={(e) => updateStyle({ global_ascii: e.target.checked })}
               />
-              <span className="slider"></span>
+              <span className="slider" />
             </label>
           </div>
 
-          {/* 字体抗锯齿渲染模式 */}
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px', paddingTop: '10px', borderTop: '1px solid var(--border)' }}>
-            <div>
-              <div style={{ fontSize: '14px', fontWeight: 700, color: 'var(--text-main)' }}>字体抗锯齿渲染 (antialias_mode)</div>
-              <div style={{ fontSize: '12px', color: 'var(--text-dim)', marginTop: '2px' }}>高分屏推荐 ClearType 或 Grayscale，解决字体发虚</div>
-            </div>
-            <select
-              value={styleConfig.antialias_mode ?? 'cleartype'}
-              onChange={(e) => updateStyle({ antialias_mode: e.target.value })}
-              style={{ padding: '6px 10px', borderRadius: '8px', border: '1px solid var(--border)', backgroundColor: 'var(--bg-elevated)', color: 'var(--text-main)', fontSize: '12px', fontWeight: 600 }}
-            >
-              <option value="cleartype">ClearType（锐利次像素）</option>
-              <option value="grayscale">Grayscale（柔和灰度）</option>
-              <option value="default">Default（系统默认）</option>
-              <option value="aliased">Aliased（关闭抗锯齿）</option>
-            </select>
-          </div>
-
-          {/* 序号格式与首选项指示条 */}
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px', paddingTop: '10px', borderTop: '1px solid var(--border)' }}>
-            <div>
-              <div style={{ fontSize: '13px', fontWeight: 700, color: 'var(--text-main)', marginBottom: '6px' }}>序号格式 (label_format)</div>
-              <select
-                value={styleConfig.label_format ?? '%s'}
-                onChange={(e) => updateStyle({ label_format: e.target.value })}
-                style={{ width: '100%', padding: '6px 10px', borderRadius: '8px', border: '1px solid var(--border)', backgroundColor: 'var(--bg-elevated)', color: 'var(--text-main)', fontSize: '12px', fontWeight: 600 }}
-              >
-                <option value="%s">无点（1 2 3）</option>
-                <option value="%s.">带点（1. 2. 3.）</option>
-                <option value="%s、">顿号（1、2、3、）</option>
-              </select>
-            </div>
-            <div>
-              <div style={{ fontSize: '13px', fontWeight: 700, color: 'var(--text-main)', marginBottom: '6px' }}>首选项指示条 (mark_text)</div>
-              <select
-                value={styleConfig.mark_text ?? '❙'}
-                onChange={(e) => updateStyle({ mark_text: e.target.value })}
-                style={{ width: '100%', padding: '6px 10px', borderRadius: '8px', border: '1px solid var(--border)', backgroundColor: 'var(--bg-elevated)', color: 'var(--text-main)', fontSize: '12px', fontWeight: 600 }}
-              >
-                <option value="❙">Win11 中粗竖条（❙）</option>
-                <option value="|">细竖条（|）</option>
-                <option value="▎">宽竖条（▎）</option>
-                <option value="">隐藏指示条</option>
-                {styleConfig.mark_text !== undefined &&
-                  !['❙', '|', '▎', ''].includes(styleConfig.mark_text) && (
-                    <option value={styleConfig.mark_text}>自定义（{styleConfig.mark_text}）</option>
-                  )}
-              </select>
-            </div>
-          </div>
-
-          {/* 鼠标悬停高亮、滚轮翻页、托盘图标 */}
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px', paddingTop: '10px', borderTop: '1px solid var(--border)' }}>
-            <div>
-              <div style={{ fontSize: '14px', fontWeight: 700, color: 'var(--text-main)' }}>鼠标悬停候选效果 (hover_type)</div>
-              <div style={{ fontSize: '12px', color: 'var(--text-dim)', marginTop: '2px' }}>鼠标滑过候选词时是否显示半高亮或全高亮</div>
+          <div style={settingRowStyle}>
+            <div style={{ flex: 1 }}>
+              <div style={{ fontSize: '13px', fontWeight: 600, color: 'var(--text-main)' }}>鼠标悬停效果 (hover_type)</div>
+              <div style={{ fontSize: '11.5px', color: 'var(--text-dim)', marginTop: '2px' }}>指针滑过候选词时的高亮方式</div>
             </div>
             <select
               value={styleConfig.hover_type ?? 'semi_hilite'}
               onChange={(e) => updateStyle({ hover_type: e.target.value })}
-              style={{ padding: '6px 10px', borderRadius: '8px', border: '1px solid var(--border)', backgroundColor: 'var(--bg-elevated)', color: 'var(--text-main)', fontSize: '12px', fontWeight: 600 }}
+              style={{ ...selectStyle, width: '155px', flexShrink: 0 }}
             >
               <option value="semi_hilite">半高亮 (semi_hilite)</option>
               <option value="hilite">全高亮 (hilite)</option>
@@ -1757,10 +1404,10 @@ hilited_candidate_label_color: 0xFFD9F99D`;
             </select>
           </div>
 
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', paddingTop: '10px', borderTop: '1px solid var(--border)' }}>
+          <div style={settingRowStyle}>
             <div>
-              <div style={{ fontSize: '14px', fontWeight: 700, color: 'var(--text-main)' }}>候选框滚轮翻页 (paging_on_scroll)</div>
-              <div style={{ fontSize: '12px', color: 'var(--text-dim)', marginTop: '2px' }}>鼠标悬停候选框时滚动滚轮直接翻页</div>
+              <div style={{ fontSize: '13px', fontWeight: 600, color: 'var(--text-main)' }}>候选框滚轮翻页 (paging_on_scroll)</div>
+              <div style={{ fontSize: '11.5px', color: 'var(--text-dim)', marginTop: '2px' }}>指针悬停候选框时滚动滚轮翻页</div>
             </div>
             <label className="toggle-switch">
               <input
@@ -1768,170 +1415,136 @@ hilited_candidate_label_color: 0xFFD9F99D`;
                 checked={styleConfig.paging_on_scroll ?? true}
                 onChange={(e) => updateStyle({ paging_on_scroll: e.target.checked })}
               />
-              <span className="slider"></span>
+              <span className="slider" />
             </label>
           </div>
 
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', paddingTop: '10px', borderTop: '1px solid var(--border)' }}>
+          <div style={settingRowStyle}>
             <div>
-              <div style={{ fontSize: '14px', fontWeight: 700, color: 'var(--text-main)' }}>显示小狼毫托盘图标 (display_tray_icon)</div>
-              <div style={{ fontSize: '12px', color: 'var(--text-dim)', marginTop: '2px' }}>在任务栏右下角显示独立的小狼毫「中/A」图标</div>
+              <div style={{ fontSize: '13px', fontWeight: 600, color: 'var(--text-main)' }}>状态切换悬浮通知 (show_notifications)</div>
+              <div style={{ fontSize: '11.5px', color: 'var(--text-dim)', marginTop: '2px' }}>切换中英或简繁时显示提示框</div>
+            </div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+              <input
+                type="number"
+                min={200}
+                step={100}
+                value={styleConfig.show_notifications_time ?? 1200}
+                onChange={(e) =>
+                  updateStyle({ show_notifications_time: parseInt(e.target.value, 10) || 1200 })
+                }
+                title="通知停留时长 (ms)"
+                style={{ ...numInputStyle, width: '74px', height: '28px', textAlign: 'center' }}
+              />
+              <label className="toggle-switch">
+                <input
+                  type="checkbox"
+                  checked={styleConfig.show_notifications ?? true}
+                  onChange={(e) => updateStyle({ show_notifications: e.target.checked })}
+                />
+                <span className="slider" />
+              </label>
+            </div>
+          </div>
+
+          <div style={settingRowStyle}>
+            <div>
+              <div style={{ fontSize: '13px', fontWeight: 600, color: 'var(--text-main)' }}>托盘独立图标 (display_tray_icon)</div>
+              <div style={{ fontSize: '11.5px', color: 'var(--text-dim)', marginTop: '2px' }}>在任务栏通知区显示额外小狼毫图标</div>
             </div>
             <label className="toggle-switch">
               <input
                 type="checkbox"
-                checked={styleConfig.display_tray_icon ?? false}
+                checked={Boolean(styleConfig.display_tray_icon)}
                 onChange={(e) => updateStyle({ display_tray_icon: e.target.checked })}
               />
-              <span className="slider"></span>
+              <span className="slider" />
             </label>
           </div>
 
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', paddingTop: '10px', borderTop: '1px solid var(--border)' }}>
+          <div style={settingRowStyle}>
             <div>
-              <div style={{ fontSize: '14px', fontWeight: 700, color: 'var(--text-main)' }}>中英提示跟随光标 (ascii_tip_follow_cursor)</div>
-              <div style={{ fontSize: '12px', color: 'var(--text-dim)', marginTop: '2px' }}>切换中英文时在输入框光标旁弹出轻提示</div>
+              <div style={{ fontSize: '13px', fontWeight: 600, color: 'var(--text-main)' }}>英文提示跟随鼠标 (ascii_tip_follow_cursor)</div>
+              <div style={{ fontSize: '11.5px', color: 'var(--text-dim)', marginTop: '2px' }}>切英文时提示条出现在指针旁而非光标处</div>
             </div>
             <label className="toggle-switch">
               <input
                 type="checkbox"
-                checked={styleConfig.ascii_tip_follow_cursor ?? false}
+                checked={Boolean(styleConfig.ascii_tip_follow_cursor)}
                 onChange={(e) => updateStyle({ ascii_tip_follow_cursor: e.target.checked })}
               />
-              <span className="slider"></span>
+              <span className="slider" />
             </label>
           </div>
 
-          {/* 完整覆盖小狼毫 0.18 其余 19 项高级布局、尺寸、阴影偏移与竖排参数 */}
-          <details style={{ paddingTop: '10px', borderTop: '1px solid var(--border)' }}>
-            <summary style={{ cursor: 'pointer', fontSize: '13px', fontWeight: 700, color: '#38bdf8', userSelect: 'none' }}>
-              展开小狼毫全部高级布局、尺寸、竖排与渲染微调（0.18 全量参数）
-            </summary>
-            <div style={{ marginTop: '12px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: '10px' }}>
-                <div>
-                  <div style={{ fontSize: '11px', color: 'var(--text-dim)', marginBottom: '4px' }}>预编辑类型 (preedit_type)</div>
-                  <select
-                    value={styleConfig.preedit_type ?? 'composition'}
-                    onChange={(e) => updateStyle({ preedit_type: e.target.value })}
-                    style={{ width: '100%', padding: '6px 8px', borderRadius: '6px', border: '1px solid var(--border)', backgroundColor: 'var(--bg-elevated)', color: 'var(--text-main)', fontSize: '12px' }}
-                  >
-                    <option value="composition">composition（编码）</option>
-                    <option value="preview">preview（首选预览）</option>
-                    <option value="preview_all">preview_all（全部预览）</option>
-                  </select>
-                </div>
-                <div>
-                  <div style={{ fontSize: '11px', color: 'var(--text-dim)', marginBottom: '4px' }}>对齐方式 (align_type)</div>
-                  <select
-                    value={styleConfig.align_type ?? 'center'}
-                    onChange={(e) => updateStyle({ align_type: e.target.value })}
-                    style={{ width: '100%', padding: '6px 8px', borderRadius: '6px', border: '1px solid var(--border)', backgroundColor: 'var(--bg-elevated)', color: 'var(--text-main)', fontSize: '12px' }}
-                  >
-                    <option value="center">center（居中）</option>
-                    <option value="top">top（顶对齐）</option>
-                    <option value="bottom">bottom（底对齐）</option>
-                  </select>
-                </div>
-                <div>
-                  <div style={{ fontSize: '11px', color: 'var(--text-dim)', marginBottom: '4px' }}>通知停留 ms (show_notifications_time)</div>
-                  <input type="number" min={200} step={100} value={styleConfig.show_notifications_time ?? 1200} onChange={(e) => updateStyle({ show_notifications_time: parseInt(e.target.value, 10) || 1200 })} style={{ width: '100%', padding: '6px 8px', borderRadius: '6px', border: '1px solid var(--border)', backgroundColor: 'var(--bg-elevated)', color: 'var(--text-main)', fontSize: '12px' }} />
-                </div>
-                <div>
-                  <div style={{ fontSize: '11px', color: 'var(--text-dim)', marginBottom: '4px' }}>候选截断长度 (candidate_abbreviate_length)</div>
-                  <input type="number" min={0} max={200} value={styleConfig.candidate_abbreviate_length ?? 30} onChange={(e) => updateStyle({ candidate_abbreviate_length: parseInt(e.target.value, 10) || 0 })} style={{ width: '100%', padding: '6px 8px', borderRadius: '6px', border: '1px solid var(--border)', backgroundColor: 'var(--bg-elevated)', color: 'var(--text-main)', fontSize: '12px' }} />
-                </div>
-                <div>
-                  <div style={{ fontSize: '11px', color: 'var(--text-dim)', marginBottom: '4px' }}>高亮内边距 (hilite_padding)</div>
-                  <input type="number" min={0} max={30} placeholder="默认" value={styleConfig.hilite_padding ?? ''} onChange={(e) => updateStyle({ hilite_padding: e.target.value !== '' ? parseInt(e.target.value, 10) : undefined, hilite_padding_x: undefined, hilite_padding_y: undefined })} style={{ width: '100%', padding: '6px 8px', borderRadius: '6px', border: '1px solid var(--border)', backgroundColor: 'var(--bg-elevated)', color: 'var(--text-main)', fontSize: '12px' }} />
-                </div>
-                <div>
-                  <div style={{ fontSize: '11px', color: 'var(--text-dim)', marginBottom: '4px' }}>高亮水平/垂直内边距 (padding_x / y)</div>
-                  <div style={{ display: 'flex', gap: '4px' }}>
-                    <input type="number" min={0} max={30} placeholder="x" value={styleConfig.hilite_padding_x ?? ''} onChange={(e) => updateStyle({ hilite_padding_x: e.target.value !== '' ? parseInt(e.target.value, 10) : undefined })} style={{ width: '50%', padding: '6px', borderRadius: '6px', border: '1px solid var(--border)', backgroundColor: 'var(--bg-elevated)', color: 'var(--text-main)', fontSize: '12px' }} />
-                    <input type="number" min={0} max={30} placeholder="y" value={styleConfig.hilite_padding_y ?? ''} onChange={(e) => updateStyle({ hilite_padding_y: e.target.value !== '' ? parseInt(e.target.value, 10) : undefined })} style={{ width: '50%', padding: '6px', borderRadius: '6px', border: '1px solid var(--border)', backgroundColor: 'var(--bg-elevated)', color: 'var(--text-main)', fontSize: '12px' }} />
-                  </div>
-                </div>
-                <div>
-                  <div style={{ fontSize: '11px', color: 'var(--text-dim)', marginBottom: '4px' }}>序号与词间距 (hilite_spacing)</div>
-                  <input type="number" min={0} max={30} placeholder="默认" value={styleConfig.hilite_spacing ?? ''} onChange={(e) => updateStyle({ hilite_spacing: e.target.value ? parseInt(e.target.value, 10) : undefined })} style={{ width: '100%', padding: '6px 8px', borderRadius: '6px', border: '1px solid var(--border)', backgroundColor: 'var(--bg-elevated)', color: 'var(--text-main)', fontSize: '12px' }} />
-                </div>
-                <div>
-                  <div style={{ fontSize: '11px', color: 'var(--text-dim)', marginBottom: '4px' }}>阴影 X 偏移 (shadow_offset_x)</div>
-                  <input type="number" min={-30} max={30} placeholder="默认" value={styleConfig.shadow_offset_x ?? ''} onChange={(e) => updateStyle({ shadow_offset_x: e.target.value !== '' ? parseInt(e.target.value, 10) : undefined })} style={{ width: '100%', padding: '6px 8px', borderRadius: '6px', border: '1px solid var(--border)', backgroundColor: 'var(--bg-elevated)', color: 'var(--text-main)', fontSize: '12px' }} />
-                </div>
-                <div>
-                  <div style={{ fontSize: '11px', color: 'var(--text-dim)', marginBottom: '4px' }}>阴影 Y 偏移 (shadow_offset_y)</div>
-                  <input type="number" min={-30} max={30} placeholder="默认" value={styleConfig.shadow_offset_y ?? ''} onChange={(e) => updateStyle({ shadow_offset_y: e.target.value !== '' ? parseInt(e.target.value, 10) : undefined })} style={{ width: '100%', padding: '6px 8px', borderRadius: '6px', border: '1px solid var(--border)', backgroundColor: 'var(--bg-elevated)', color: 'var(--text-main)', fontSize: '12px' }} />
-                </div>
-                <div>
-                  <div style={{ fontSize: '11px', color: 'var(--text-dim)', marginBottom: '4px' }}>最小/最大宽度 (min_width / max_width)</div>
-                  <div style={{ display: 'flex', gap: '4px' }}>
-                    <input type="number" min={0} placeholder="min" value={styleConfig.min_width ?? ''} onChange={(e) => updateStyle({ min_width: e.target.value ? parseInt(e.target.value, 10) : undefined })} style={{ width: '50%', padding: '6px', borderRadius: '6px', border: '1px solid var(--border)', backgroundColor: 'var(--bg-elevated)', color: 'var(--text-main)', fontSize: '12px' }} />
-                    <input type="number" min={0} placeholder="max" value={styleConfig.max_width ?? ''} onChange={(e) => updateStyle({ max_width: e.target.value ? parseInt(e.target.value, 10) : undefined })} style={{ width: '50%', padding: '6px', borderRadius: '6px', border: '1px solid var(--border)', backgroundColor: 'var(--bg-elevated)', color: 'var(--text-main)', fontSize: '12px' }} />
-                  </div>
-                </div>
-                <div>
-                  <div style={{ fontSize: '11px', color: 'var(--text-dim)', marginBottom: '4px' }}>最小/最大高度 (min_height / max_height)</div>
-                  <div style={{ display: 'flex', gap: '4px' }}>
-                    <input type="number" min={0} placeholder="min" value={styleConfig.min_height ?? ''} onChange={(e) => updateStyle({ min_height: e.target.value ? parseInt(e.target.value, 10) : undefined })} style={{ width: '50%', padding: '6px', borderRadius: '6px', border: '1px solid var(--border)', backgroundColor: 'var(--bg-elevated)', color: 'var(--text-main)', fontSize: '12px' }} />
-                    <input type="number" min={0} placeholder="max" value={styleConfig.max_height ?? ''} onChange={(e) => updateStyle({ max_height: e.target.value ? parseInt(e.target.value, 10) : undefined })} style={{ width: '50%', padding: '6px', borderRadius: '6px', border: '1px solid var(--border)', backgroundColor: 'var(--bg-elevated)', color: 'var(--text-main)', fontSize: '12px' }} />
-                  </div>
-                </div>
-                <div>
-                  <div style={{ fontSize: '11px', color: 'var(--text-dim)', marginBottom: '4px' }}>行距 / 基线偏移 (linespacing / baseline)</div>
-                  <div style={{ display: 'flex', gap: '4px' }}>
-                    <input type="number" placeholder="行距" value={styleConfig.linespacing ?? ''} onChange={(e) => updateStyle({ linespacing: e.target.value !== '' ? parseInt(e.target.value, 10) : undefined })} style={{ width: '50%', padding: '6px', borderRadius: '6px', border: '1px solid var(--border)', backgroundColor: 'var(--bg-elevated)', color: 'var(--text-main)', fontSize: '12px' }} />
-                    <input type="number" placeholder="基线" value={styleConfig.baseline ?? ''} onChange={(e) => updateStyle({ baseline: e.target.value !== '' ? parseInt(e.target.value, 10) : undefined })} style={{ width: '50%', padding: '6px', borderRadius: '6px', border: '1px solid var(--border)', backgroundColor: 'var(--bg-elevated)', color: 'var(--text-main)', fontSize: '12px' }} />
-                  </div>
-                </div>
-              </div>
-
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '14px', fontSize: '12px', color: 'var(--text-muted)' }}>
-                <label style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', cursor: 'pointer' }}>
-                  <input type="checkbox" checked={Boolean(styleConfig.vertical_text)} onChange={(e) => updateStyle({ vertical_text: e.target.checked })} />
-                  竖排文字 (vertical_text)
-                </label>
-                <label style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', cursor: 'pointer' }}>
-                  <input type="checkbox" checked={Boolean(styleConfig.vertical_text_left_to_right)} onChange={(e) => updateStyle({ vertical_text_left_to_right: e.target.checked })} />
-                  竖排从左到右 (vertical_text_left_to_right)
-                </label>
-                <label style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', cursor: 'pointer' }}>
-                  <input type="checkbox" checked={Boolean(styleConfig.vertical_text_with_wrap)} onChange={(e) => updateStyle({ vertical_text_with_wrap: e.target.checked })} />
-                  竖排自动换行 (vertical_text_with_wrap)
-                </label>
-                <label style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', cursor: 'pointer' }}>
-                  <input type="checkbox" checked={Boolean(styleConfig.vertical_auto_reverse)} onChange={(e) => updateStyle({ vertical_auto_reverse: e.target.checked })} />
-                  竖排自动反转 (vertical_auto_reverse)
-                </label>
-                <label style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', cursor: 'pointer' }}>
-                  <input type="checkbox" checked={Boolean(styleConfig.fullscreen)} onChange={(e) => updateStyle({ fullscreen: e.target.checked })} />
-                  全屏候选窗 (fullscreen)
-                </label>
-                <label style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', cursor: 'pointer' }}>
-                  <input type="checkbox" checked={Boolean(styleConfig.click_to_capture)} onChange={(e) => updateStyle({ click_to_capture: e.target.checked })} />
-                  点击候选窗截图 (click_to_capture)
-                </label>
-              </div>
+          <div style={settingRowStyle}>
+            <div>
+              <div style={{ fontSize: '13px', fontWeight: 600, color: 'var(--text-main)' }}>左键点击截图 (click_to_capture)</div>
+              <div style={{ fontSize: '11.5px', color: 'var(--text-dim)', marginTop: '2px' }}>左键点击候选框将候选窗截屏到剪贴板</div>
             </div>
-          </details>
-        </div>
-        </div>
+            <label className="toggle-switch">
+              <input
+                type="checkbox"
+                checked={Boolean(styleConfig.click_to_capture)}
+                onChange={(e) => updateStyle({ click_to_capture: e.target.checked })}
+              />
+              <span className="slider" />
+            </label>
+          </div>
         </div>
       </div>
+
+      {/* 6. 竖排与全屏高级选项（默认收起） */}
+      <details className="glass-panel" style={{ padding: '16px 20px', borderRadius: '8px' }}>
+        <summary style={{ cursor: 'pointer', fontSize: '14px', fontWeight: 700, color: 'var(--text-main)', userSelect: 'none' }}>
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', verticalAlign: 'middle' }}>
+            <Sliders size={15} color="var(--accent)" />
+            <span>6. 竖排文字与全屏高级选项</span>
+          </span>
+        </summary>
+        <div style={{ marginTop: '14px', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '10px' }}>
+          {[
+            { key: 'fullscreen' as const, label: '全屏模式 (fullscreen)' },
+            { key: 'vertical_text' as const, label: '竖排文字 (vertical_text)' },
+            { key: 'vertical_text_left_to_right' as const, label: '竖排从左到右' },
+            { key: 'vertical_text_with_wrap' as const, label: '竖排自动换行' },
+            { key: 'vertical_auto_reverse' as const, label: '竖排自动反转' },
+          ].map((item) => (
+            <label
+              key={item.key}
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: '8px',
+                padding: '9px 12px',
+                borderRadius: '6px',
+                backgroundColor: 'var(--bg-tertiary)',
+                border: '1px solid var(--border)',
+                fontSize: '12.5px',
+                color: 'var(--text-main)',
+                cursor: 'pointer',
+              }}
+            >
+              <input
+                type="checkbox"
+                checked={Boolean(styleConfig[item.key])}
+                onChange={(e) => updateStyle({ [item.key]: e.target.checked })}
+                style={{ width: '15px', height: '15px', accentColor: 'var(--accent)' }}
+              />
+              <span>{item.label}</span>
+            </label>
+          ))}
+        </div>
+      </details>
 
       {/* 新建 / 导入皮肤方案模态弹窗 */}
       {showNewModal && (
         <div
           style={{
             position: 'fixed',
-            top: 0,
-            left: 0,
-            right: 0,
-            bottom: 0,
-            backgroundColor: 'rgba(0, 0, 0, 0.72)',
-            backdropFilter: 'blur(8px)',
+            inset: 0,
             zIndex: 1000,
+            backgroundColor: 'rgba(0, 0, 0, 0.55)',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
@@ -1943,654 +1556,229 @@ hilited_candidate_label_color: 0xFFD9F99D`;
             className="glass-panel"
             style={{
               width: '100%',
-              maxWidth: '680px',
-              maxHeight: '90vh',
+              maxWidth: '640px',
+              maxHeight: '88vh',
               overflowY: 'auto',
-              backgroundColor: 'var(--bg-secondary)',
-              borderRadius: '16px',
-              border: '1px solid var(--border)',
-              boxShadow: '0 25px 60px rgba(0,0,0,0.5)',
+              padding: '20px',
+              borderRadius: '10px',
               display: 'flex',
               flexDirection: 'column',
+              gap: '14px',
             }}
             onClick={(e) => e.stopPropagation()}
           >
-            {/* 弹窗顶部栏 */}
-            <div
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                padding: '18px 24px',
-                borderBottom: '1px solid var(--border)',
-              }}
-            >
-              <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                <div
-                  style={{
-                    width: '36px',
-                    height: '36px',
-                    borderRadius: '10px',
-                    backgroundColor: 'rgba(56, 189, 248, 0.15)',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    color: '#38bdf8',
-                  }}
-                >
-                  <Sparkles size={20} />
-                </div>
-                <div>
-                  <div style={{ fontSize: '16px', fontWeight: 700, color: 'var(--text-main)' }}>
-                    新建 / 导入皮肤方案
-                  </div>
-                  <div style={{ fontSize: '12px', color: 'var(--text-dim)', marginTop: '2px' }}>
-                    支持直接粘贴 Rime Weasel 皮肤 YAML 代码，或通过可视化界面调色
-                  </div>
-                </div>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '15px', fontWeight: 700, color: 'var(--text-main)' }}>
+                <FileCode size={17} color="var(--accent)" />
+                <span>新建或导入皮肤方案</span>
               </div>
-
-              <button
-                type="button"
-                onClick={() => setShowNewModal(false)}
-                style={{
-                  background: 'none',
-                  border: 'none',
-                  color: 'var(--text-muted)',
-                  cursor: 'pointer',
-                  padding: '6px',
-                  borderRadius: '6px',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                }}
-              >
-                <X size={20} />
+              <button type="button" className="win11-btn" onClick={() => setShowNewModal(false)}>
+                <X size={14} />
               </button>
             </div>
 
-            {/* 模式切换选项卡 */}
-            <div
-              style={{
-                display: 'flex',
-                borderBottom: '1px solid var(--border)',
-                backgroundColor: 'var(--bg-tertiary)',
-                padding: '0 24px',
-              }}
-            >
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
               <button
                 type="button"
                 onClick={() => setModalMode('yaml')}
                 style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '8px',
-                  padding: '12px 18px',
-                  fontSize: '13px',
+                  height: '32px',
+                  borderRadius: '6px',
+                  fontSize: '12.5px',
                   fontWeight: 600,
-                  border: 'none',
-                  borderBottom: modalMode === 'yaml' ? '2px solid #38bdf8' : '2px solid transparent',
-                  color: modalMode === 'yaml' ? '#38bdf8' : 'var(--text-muted)',
-                  background: 'none',
                   cursor: 'pointer',
-                  transition: 'all 0.2s',
+                  border: modalMode === 'yaml' ? '1px solid var(--accent)' : '1px solid var(--border)',
+                  backgroundColor: modalMode === 'yaml' ? 'var(--accent-glow)' : 'var(--bg-tertiary)',
+                  color: modalMode === 'yaml' ? 'var(--accent)' : 'var(--text-main)',
                 }}
               >
-                <FileCode size={16} />
-                <span>直接粘贴 YAML 代码 (推荐)</span>
+                粘贴 YAML 导入
               </button>
-
               <button
                 type="button"
                 onClick={() => setModalMode('manual')}
                 style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '8px',
-                  padding: '12px 18px',
-                  fontSize: '13px',
+                  height: '32px',
+                  borderRadius: '6px',
+                  fontSize: '12.5px',
                   fontWeight: 600,
-                  border: 'none',
-                  borderBottom: modalMode === 'manual' ? '2px solid #38bdf8' : '2px solid transparent',
-                  color: modalMode === 'manual' ? '#38bdf8' : 'var(--text-muted)',
-                  background: 'none',
                   cursor: 'pointer',
-                  transition: 'all 0.2s',
+                  border: modalMode === 'manual' ? '1px solid var(--accent)' : '1px solid var(--border)',
+                  backgroundColor: modalMode === 'manual' ? 'var(--accent-glow)' : 'var(--bg-tertiary)',
+                  color: modalMode === 'manual' ? 'var(--accent)' : 'var(--text-main)',
                 }}
               >
-                <Sliders size={16} />
-                <span>手动可视化调色</span>
+                手动调色创建
               </button>
             </div>
 
-            {/* 弹窗主体内容 */}
-            <div style={{ padding: '24px', display: 'flex', flexDirection: 'column', gap: '18px' }}>
-              {modalMode === 'yaml' ? (
-                <>
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px' }}>
-                    <span style={{ fontSize: '13px', color: 'var(--text-muted)', fontWeight: 600 }}>
-                      粘贴 YAML 配色代码（将自动校验，未声明的颜色自动补全黑白默认值）：
-                    </span>
-                    <div style={{ display: 'flex', gap: '8px' }}>
-                      <button
-                        type="button"
-                        onClick={handleFillSample}
-                        style={{
-                          padding: '4px 10px',
-                          borderRadius: '6px',
-                          fontSize: '12px',
-                          fontWeight: 600,
-                          backgroundColor: 'rgba(56, 189, 248, 0.12)',
-                          color: '#38bdf8',
-                          border: '1px solid rgba(56, 189, 248, 0.3)',
-                          cursor: 'pointer',
-                        }}
-                      >
-                        填入抹茶示例
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setYamlText('');
-                          setYamlError(null);
-                          setParsedPreview(null);
-                        }}
-                        style={{
-                          padding: '4px 10px',
-                          borderRadius: '6px',
-                          fontSize: '12px',
-                          fontWeight: 600,
-                          backgroundColor: 'var(--bg-tertiary)',
-                          color: 'var(--text-muted)',
-                          border: '1px solid var(--border)',
-                          cursor: 'pointer',
-                        }}
-                      >
-                        清空
-                      </button>
-                    </div>
+            {modalMode === 'yaml' ? (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <span style={{ fontSize: '12px', color: 'var(--text-muted)' }}>粘贴小狼毫皮肤 YAML 片段</span>
+                  <button type="button" className="win11-btn" onClick={handleFillSample}>
+                    填入示例
+                  </button>
+                </div>
+                <textarea
+                  value={yamlText}
+                  onChange={(e) => handleValidateYaml(e.target.value)}
+                  rows={10}
+                  className="mono"
+                  placeholder="name: 我的皮肤&#10;back_color: 0xf9f9f9&#10;..."
+                  style={{
+                    width: '100%',
+                    padding: '10px',
+                    borderRadius: '6px',
+                    backgroundColor: 'var(--bg-elevated)',
+                    color: 'var(--text-main)',
+                    border: '1px solid var(--border)',
+                    fontSize: '12px',
+                    boxSizing: 'border-box',
+                  }}
+                />
+                {yamlError && (
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '6px', color: 'var(--accent-rose)', fontSize: '12px' }}>
+                    <AlertCircle size={14} /> {yamlError}
                   </div>
-
-                  <textarea
-                    className="mono"
-                    value={yamlText}
-                    onChange={(e) => handleValidateYaml(e.target.value)}
-                    placeholder={`name: "抹茶/matcha"
-author: "AIME"
-color_format: argb
-back_color: 0xF5F4F9F1
-border_color: 0x1F4D7C0F
-text_color: 0xFF4D7C0F
-hilited_candidate_back_color: 0xFF4D7C0F
-...`}
-                    style={{
-                      width: '100%',
-                      height: '240px',
-                      padding: '12px',
-                      borderRadius: '8px',
-                      backgroundColor: 'var(--bg-primary)',
-                      color: 'var(--text-main)',
-                      border: yamlError ? '1px solid #f43f5e' : '1px solid var(--border)',
-                      fontSize: '13px',
-                      lineHeight: '1.6',
-                      resize: 'vertical',
-                      outline: 'none',
-                    }}
-                  />
-
-                  {/* 错误反馈 */}
-                  {yamlError && (
-                    <div
-                      style={{
-                        display: 'flex',
-                        alignItems: 'flex-start',
-                        gap: '8px',
-                        padding: '10px 14px',
-                        borderRadius: '8px',
-                        backgroundColor: 'rgba(244, 63, 94, 0.12)',
-                        color: '#f43f5e',
-                        border: '1px solid rgba(244, 63, 94, 0.3)',
-                        fontSize: '12px',
-                      }}
-                    >
-                      <AlertCircle size={16} style={{ flexShrink: 0, marginTop: '2px' }} />
-                      <span>{yamlError}</span>
-                    </div>
-                  )}
-
-                  {/* 语法解析成功卡片与实时渲染预览 */}
-                  {parsedPreview && !yamlError && (
-                    <div
-                      style={{
-                        display: 'flex',
-                        flexDirection: 'column',
-                        gap: '12px',
-                        padding: '14px',
-                        borderRadius: '10px',
-                        backgroundColor: 'var(--bg-tertiary)',
-                        border: '1px solid rgba(16, 185, 129, 0.3)',
-                      }}
-                    >
-                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px' }}>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '6px', color: '#10b981', fontSize: '13px', fontWeight: 700 }}>
-                          <CheckCircle2 size={16} />
-                          <span>YAML 校验成功：【{parsedPreview.name}】</span>
-                        </div>
-                        <span style={{ fontSize: '11px', color: 'var(--text-dim)' }}>
-                          格式: {parsedPreview.color_format || 'argb'} | ID: {parsedPreview.id} | 作者: {parsedPreview.author}
-                        </span>
-                      </div>
-
-                      {/* 实时迷你候选框展示 */}
-                      <div
-                        style={{
-                          backgroundColor: parsedPreview.back_color,
-                          borderColor: parsedPreview.border_color,
-                          borderWidth: '1px',
-                          borderStyle: 'solid',
-                          borderRadius: '8px',
-                          padding: '10px 16px',
-                          display: 'flex',
-                          alignItems: 'center',
-                          gap: '14px',
-                          boxShadow: '0 4px 12px rgba(0,0,0,0.12)',
-                        }}
-                      >
-                        <div
-                          style={{
-                            backgroundColor: parsedPreview.hilited_candidate_back_color || parsedPreview.hilited_back_color,
-                            color: parsedPreview.hilited_candidate_text_color || parsedPreview.hilited_text_color,
-                            padding: '3px 8px',
-                            borderRadius: '5px',
-                            fontSize: '13px',
-                            fontWeight: 600,
-                            display: 'flex',
-                            alignItems: 'center',
-                            gap: '4px',
-                          }}
-                        >
-                          <span>1. 抹茶</span>
-                          {parsedPreview.hilited_comment_text_color && (
-                            <span style={{ fontSize: '11px', opacity: 0.9 }}>
-                              [mǒ chá]
-                            </span>
-                          )}
-                        </div>
-                        <div style={{ color: parsedPreview.candidate_text_color, fontSize: '13px' }}>
-                          <span style={{ color: parsedPreview.label_color, marginRight: '4px' }}>2.</span>
-                          <span>方案</span>
-                          <span style={{ color: parsedPreview.comment_text_color, fontSize: '11px', marginLeft: '4px' }}>
-                            [fāng àn]
-                          </span>
-                        </div>
-                      </div>
-                    </div>
-                  )}
-                </>
-              ) : (
-                <>
-                  {/* 手动调色模式 */}
-                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '14px' }}>
-                    <div>
-                      <label style={{ display: 'block', fontSize: '12px', color: 'var(--text-muted)', marginBottom: '6px', fontWeight: 600 }}>
-                        方案名称 (Name) *
-                      </label>
+                )}
+                {parsedPreview && !yamlError && (
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '6px', color: 'var(--accent-green)', fontSize: '12px' }}>
+                    <CheckCircle2 size={14} /> 解析成功：{parsedPreview.name} ({parsedPreview.id})
+                  </div>
+                )}
+              </div>
+            ) : (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '8px' }}>
+                  <div>
+                    <div style={fieldLabelStyle}>皮肤名称</div>
+                    <input type="text" value={manualName} onChange={(e) => setManualName(e.target.value)} placeholder="如：浅灰定制" style={numInputStyle} />
+                  </div>
+                  <div>
+                    <div style={fieldLabelStyle}>英文 ID（可选）</div>
+                    <input type="text" value={manualId} onChange={(e) => setManualId(e.target.value)} placeholder="my_theme" style={numInputStyle} />
+                  </div>
+                  <div>
+                    <div style={fieldLabelStyle}>颜色格式</div>
+                    <select value={manualFormat} onChange={(e) => setManualFormat(e.target.value as 'argb' | 'rgba' | 'abgr')} style={selectStyle}>
+                      <option value="abgr">abgr（小狼毫默认）</option>
+                      <option value="argb">argb</option>
+                      <option value="rgba">rgba</option>
+                    </select>
+                  </div>
+                </div>
+                <div>
+                  <div style={fieldLabelStyle}>作者（可选）</div>
+                  <input type="text" value={manualAuthor} onChange={(e) => setManualAuthor(e.target.value)} placeholder="User" style={numInputStyle} />
+                </div>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '8px' }}>
+                  {(
+                    [
+                      ['back_color', '背景色'],
+                      ['border_color', '边框色'],
+                      ['candidate_text_color', '普通文字'],
+                      ['label_color', '序号色'],
+                      ['hilited_back_color', '高亮背景'],
+                      ['hilited_text_color', '高亮文字'],
+                      ['comment_text_color', '注释色'],
+                    ] as const
+                  ).map(([k, lbl]) => (
+                    <div key={k} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '6px 10px', borderRadius: '6px', backgroundColor: 'var(--bg-tertiary)', border: '1px solid var(--border)' }}>
+                      <span style={{ fontSize: '12px', color: 'var(--text-main)' }}>{lbl}</span>
                       <input
-                        type="text"
-                        value={manualName}
-                        onChange={(e) => setManualName(e.target.value)}
-                        placeholder="例如: 抹茶/matcha"
-                        style={{
-                          width: '100%',
-                          padding: '8px 12px',
-                          borderRadius: '6px',
-                          backgroundColor: 'var(--bg-primary)',
-                          color: 'var(--text-main)',
-                          border: '1px solid var(--border)',
-                          fontSize: '13px',
-                          outline: 'none',
-                        }}
+                        type="color"
+                        value={manualColors[k]}
+                        onChange={(e) => setManualColors({ ...manualColors, [k]: e.target.value })}
+                        style={{ width: '28px', height: '24px', border: 'none', background: 'none', cursor: 'pointer' }}
                       />
                     </div>
+                  ))}
+                </div>
+              </div>
+            )}
 
-                    <div>
-                      <label style={{ display: 'block', fontSize: '12px', color: 'var(--text-muted)', marginBottom: '6px', fontWeight: 600 }}>
-                        方案标识 ID (选填，留空自动生成)
-                      </label>
-                      <input
-                        type="text"
-                        value={manualId}
-                        onChange={(e) => setManualId(e.target.value)}
-                        placeholder="例如: matcha"
-                        style={{
-                          width: '100%',
-                          padding: '8px 12px',
-                          borderRadius: '6px',
-                          backgroundColor: 'var(--bg-primary)',
-                          color: 'var(--text-main)',
-                          border: '1px solid var(--border)',
-                          fontSize: '13px',
-                          outline: 'none',
-                        }}
-                      />
-                    </div>
-
-                    <div>
-                      <label style={{ display: 'block', fontSize: '12px', color: 'var(--text-muted)', marginBottom: '6px', fontWeight: 600 }}>
-                        方案作者 (Author)
-                      </label>
-                      <input
-                        type="text"
-                        value={manualAuthor}
-                        onChange={(e) => setManualAuthor(e.target.value)}
-                        placeholder="例如: AIME"
-                        style={{
-                          width: '100%',
-                          padding: '8px 12px',
-                          borderRadius: '6px',
-                          backgroundColor: 'var(--bg-primary)',
-                          color: 'var(--text-main)',
-                          border: '1px solid var(--border)',
-                          fontSize: '13px',
-                          outline: 'none',
-                        }}
-                      />
-                    </div>
-
-                    <div>
-                      <label style={{ display: 'block', fontSize: '12px', color: 'var(--text-muted)', marginBottom: '6px', fontWeight: 600 }}>
-                        色彩格式 (color_format)
-                      </label>
-                      <select
-                        value={manualFormat}
-                        onChange={(e) => setManualFormat(e.target.value as any)}
-                        style={{
-                          width: '100%',
-                          padding: '8px 12px',
-                          borderRadius: '6px',
-                          backgroundColor: 'var(--bg-primary)',
-                          color: 'var(--text-main)',
-                          border: '1px solid var(--border)',
-                          fontSize: '13px',
-                          outline: 'none',
-                        }}
-                      >
-                        <option value="argb">argb (AARRGGBB - 推荐)</option>
-                        <option value="rgba">rgba (RRGGBBAA)</option>
-                        <option value="abgr">abgr (经典默认)</option>
-                      </select>
-                    </div>
-                  </div>
-
-                  {/* 手动调色板 */}
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', padding: '14px', borderRadius: '10px', backgroundColor: 'var(--bg-primary)', border: '1px solid var(--border)' }}>
-                    <div style={{ fontSize: '12px', color: 'var(--text-dim)', fontWeight: 600, marginBottom: '4px' }}>
-                      核心颜色配置（点击色块即可弹出调色板）：
-                    </div>
-                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '10px' }}>
-                      {[
-                        { key: 'back_color', label: '候选窗口背景' },
-                        { key: 'text_color', label: '普通候选文字' },
-                        { key: 'hilited_back_color', label: '高亮候选背景' },
-                        { key: 'hilited_text_color', label: '高亮候选文字' },
-                        { key: 'border_color', label: '边框颜色' },
-                        { key: 'label_color', label: '序号标签颜色' },
-                        { key: 'comment_text_color', label: '普通拼音释义' },
-                      ].map((item) => (
-                        <div key={item.key} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '6px 10px', borderRadius: '6px', backgroundColor: 'var(--bg-elevated)', border: '1px solid var(--border)' }}>
-                          <span style={{ fontSize: '12px', color: 'var(--text-main)' }}>{item.label}</span>
-                          <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                            <input
-                              type="color"
-                              value={toValidHex((manualColors as any)[item.key])}
-                              onChange={(e) => setManualColors({ ...manualColors, [item.key]: e.target.value.toUpperCase() })}
-                              style={{ width: '24px', height: '24px', padding: 0, border: 'none', borderRadius: '4px', cursor: 'pointer', background: 'transparent' }}
-                            />
-                            <span className="mono" style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
-                              {(manualColors as any)[item.key]}
-                            </span>
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-
-                  {/* 实时预览 */}
-                  <div
-                    style={{
-                      backgroundColor: manualColors.back_color,
-                      borderColor: manualColors.border_color,
-                      borderWidth: '1px',
-                      borderStyle: 'solid',
-                      borderRadius: '8px',
-                      padding: '10px 16px',
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: '14px',
-                      boxShadow: '0 4px 12px rgba(0,0,0,0.12)',
-                    }}
-                  >
-                    <div
-                      style={{
-                        backgroundColor: manualColors.hilited_back_color,
-                        color: manualColors.hilited_text_color,
-                        padding: '4px 10px',
-                        borderRadius: '5px',
-                        fontSize: '13px',
-                        fontWeight: 600,
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: '4px',
-                      }}
-                    >
-                      <span>1. {manualName || '预览词条'}</span>
-                    </div>
-                    <div style={{ color: manualColors.text_color, fontSize: '13px' }}>
-                      <span style={{ color: manualColors.label_color, marginRight: '4px' }}>2.</span>
-                      <span>备选方案</span>
-                      <span style={{ color: manualColors.comment_text_color, fontSize: '11px', marginLeft: '4px' }}>
-                        [fāng àn]
-                      </span>
-                    </div>
-                  </div>
-                </>
-              )}
-            </div>
-
-            {/* 弹窗底部操作按钮 */}
-            <div
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'flex-end',
-                gap: '12px',
-                padding: '16px 24px',
-                borderTop: '1px solid var(--border)',
-                backgroundColor: 'var(--bg-tertiary)',
-              }}
-            >
-              <button
-                type="button"
-                onClick={() => setShowNewModal(false)}
-                style={{
-                  padding: '8px 16px',
-                  borderRadius: '8px',
-                  fontSize: '13px',
-                  fontWeight: 600,
-                  backgroundColor: 'var(--bg-elevated)',
-                  color: 'var(--text-main)',
-                  border: '1px solid var(--border)',
-                  cursor: 'pointer',
-                }}
-              >
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px', paddingTop: '8px', borderTop: '1px solid var(--border)' }}>
+              <button type="button" className="win11-btn" onClick={() => setShowNewModal(false)}>
                 取消
               </button>
               <button
                 type="button"
+                className="btn-primary"
                 onClick={modalMode === 'yaml' ? handleApplyYaml : handleApplyManual}
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '6px',
-                  padding: '8px 20px',
-                  borderRadius: '8px',
-                  fontSize: '13px',
-                  fontWeight: 600,
-                  backgroundColor: '#38bdf8',
-                  color: '#0f172a',
-                  border: 'none',
-                  cursor: 'pointer',
-                  transition: 'all 0.2s',
-                }}
+                style={{ height: '32px', padding: '0 16px', fontSize: '12.5px', cursor: 'pointer' }}
               >
-                <Check size={16} />
-                <span>创建并立即应用</span>
+                创建并应用
               </button>
             </div>
           </div>
         </div>
       )}
-      {/* 导出当前皮肤 YAML 模态弹窗 */}
+
+      {/* 导出皮肤 YAML 模态弹窗 */}
       {showExportModal && (
         <div
           style={{
             position: 'fixed',
-            top: 0,
-            left: 0,
-            right: 0,
-            bottom: 0,
-            backgroundColor: 'rgba(0, 0, 0, 0.7)',
-            backdropFilter: 'blur(4px)',
+            inset: 0,
+            zIndex: 1000,
+            backgroundColor: 'rgba(0, 0, 0, 0.55)',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
-            zIndex: 9999,
             padding: '20px',
           }}
+          onClick={() => setShowExportModal(false)}
         >
           <div
             className="glass-panel"
             style={{
               width: '100%',
-              maxWidth: '680px',
-              backgroundColor: 'var(--bg-secondary)',
-              borderRadius: '16px',
-              border: '1px solid var(--border)',
+              maxWidth: '580px',
+              padding: '20px',
+              borderRadius: '10px',
               display: 'flex',
               flexDirection: 'column',
-              boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.5)',
-              overflow: 'hidden',
+              gap: '12px',
             }}
+            onClick={(e) => e.stopPropagation()}
           >
-            {/* 弹窗头部 */}
-            <div
-              style={{
-                padding: '16px 20px',
-                borderBottom: '1px solid var(--border)',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-              }}
-            >
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '16px', fontWeight: 700, color: 'var(--text-main)' }}>
-                <Download size={18} color="#a78bfa" />
-                <span>导出皮肤方案 YAML (标准 Rime 格式)</span>
-              </div>
-              <button
-                type="button"
-                onClick={() => setShowExportModal(false)}
-                style={{
-                  background: 'transparent',
-                  border: 'none',
-                  color: 'var(--text-muted)',
-                  cursor: 'pointer',
-                  padding: '4px',
-                  borderRadius: '4px',
-                }}
-              >
-                <X size={18} />
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+              <span style={{ fontSize: '15px', fontWeight: 700, color: 'var(--text-main)' }}>
+                导出皮肤 YAML：{currentScheme.name}
+              </span>
+              <button type="button" className="win11-btn" onClick={() => setShowExportModal(false)}>
+                <X size={14} />
               </button>
             </div>
-
-            {/* 弹窗内容 */}
-            <div style={{ padding: '20px', display: 'flex', flexDirection: 'column', gap: '14px' }}>
-              <div style={{ fontSize: '13px', color: 'var(--text-muted)', lineHeight: '1.6' }}>
-                以下是当前选中的皮肤【<strong>{currentScheme.name}</strong>】的标准 YAML 配置代码（包含 <code>color_format: {currentScheme.color_format || 'argb'}</code> 与完整色值定义）。您可以直接复制并粘贴到 <code>weasel.custom.yaml</code> 的 <code>preset_color_schemes</code> 块中，或分享给其他小狼毫用户。
-              </div>
-
-              <textarea
-                readOnly
-                value={exportedYaml}
-                rows={14}
-                className="mono"
-                style={{
-                  width: '100%',
-                  padding: '14px',
-                  borderRadius: '10px',
-                  backgroundColor: 'var(--bg-elevated)',
-                  color: 'var(--text-main)',
-                  border: '1px solid var(--border)',
-                  fontSize: '12px',
-                  lineHeight: '1.6',
-                  outline: 'none',
-                  resize: 'vertical',
-                }}
-              />
-            </div>
-
-            {/* 弹窗底部 */}
-            <div
+            <textarea
+              readOnly
+              value={exportedYaml}
+              rows={14}
+              className="mono"
               style={{
-                padding: '14px 20px',
-                borderTop: '1px solid var(--border)',
-                backgroundColor: 'var(--bg-tertiary)',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
+                width: '100%',
+                padding: '10px',
+                borderRadius: '6px',
+                backgroundColor: 'var(--bg-elevated)',
+                color: 'var(--text-main)',
+                border: '1px solid var(--border)',
+                fontSize: '12px',
+                boxSizing: 'border-box',
               }}
-            >
-              <span style={{ fontSize: '12px', color: copiedToast ? '#10b981' : 'var(--text-dim)', fontWeight: copiedToast ? 700 : 400 }}>
-                {copiedToast ? '✓ YAML 代码已成功复制到剪贴板！' : `配色方案 ID: ${currentScheme.id}`}
-              </span>
-              <div style={{ display: 'flex', gap: '10px' }}>
-                <button
-                  type="button"
-                  onClick={() => setShowExportModal(false)}
-                  style={{
-                    padding: '8px 16px',
-                    borderRadius: '8px',
-                    fontSize: '13px',
-                    fontWeight: 600,
-                    backgroundColor: 'var(--bg-elevated)',
-                    color: 'var(--text-main)',
-                    border: '1px solid var(--border)',
-                    cursor: 'pointer',
-                  }}
-                >
-                  关闭
-                </button>
-                <button
-                  type="button"
-                  onClick={handleCopyExported}
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '6px',
-                    padding: '8px 18px',
-                    borderRadius: '8px',
-                    fontSize: '13px',
-                    fontWeight: 600,
-                    backgroundColor: copiedToast ? '#10b981' : '#a78bfa',
-                    color: '#ffffff',
-                    border: 'none',
-                    cursor: 'pointer',
-                    transition: 'all 0.2s',
-                  }}
-                >
-                  {copiedToast ? <Check size={16} /> : <Copy size={16} />}
-                  <span>{copiedToast ? '已复制' : '一键复制 YAML'}</span>
-                </button>
-              </div>
+            />
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
+              <button type="button" className="win11-btn" onClick={() => setShowExportModal(false)}>
+                关闭
+              </button>
+              <button
+                type="button"
+                className="btn-primary"
+                onClick={handleCopyExported}
+                style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', height: '32px', padding: '0 14px', fontSize: '12.5px', cursor: 'pointer' }}
+              >
+                <Copy size={13} /> {copiedToast ? '已复制' : '复制 YAML'}
+              </button>
             </div>
           </div>
         </div>

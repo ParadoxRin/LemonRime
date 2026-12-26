@@ -69,16 +69,8 @@ patch:
   # 无启用的外挂自定义词库
   "translator/packs": []
 
-  # Octagram 上下文语言模型补丁 (对齐万象官方调优参数)
-  "grammar/language": "wanxiang-lts-zh-hans"
-  "grammar/collocation_max_length": 6
-  "grammar/collocation_min_length": 2
-  "grammar/collocation_penalty": -14
-  "grammar/non_collocation_penalty": -6
-  "grammar/weak_collocation_penalty": -100
-  "grammar/rear_penalty": -18
-  "translator/contextual_suggestions": false
-  "translator/max_homophones": 8
+  # 默认不启用 Octagram 语言模型（在 WeaselTune 中勾选开启时按需下载并部署）
+  "grammar/language": ~
 
   # 万象高级模块定制参数
   "key_binder/shijian_keys": []

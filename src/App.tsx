@@ -1081,6 +1081,28 @@ export function App() {
                   onFuzzyChange={(newFuzzy) => { setHasNonWeaselEdits(true); setConfig({ ...config, fuzzy_pinyin: newFuzzy }); }}
                   onTogglesChange={(newToggles) => { setHasNonWeaselEdits(true); setConfig({ ...config, rime_ice_toggles: newToggles }); }}
                   onWanxiangAdvancedChange={(newWxAdv) => { setHasNonWeaselEdits(true); setConfig({ ...config, wanxiang_advanced: newWxAdv }); }}
+                  onGrammarDownloadedAndEnable={async (nextToggles) => {
+                    if (!env || !config) return;
+                    const updatedConfig = { ...config, rime_ice_toggles: nextToggles };
+                    setConfig(updatedConfig);
+                    setDeploying(true);
+                    try {
+                      const res = await invoke<DeployResult>('save_config_and_deploy', {
+                        userDir: env.rime_user_dir,
+                        config: updatedConfig,
+                        autoDeploy: true,
+                        onlyWeasel: false,
+                      });
+                      setLastDeployResult(res);
+                      setHasNonWeaselEdits(false);
+                      showToast(res.success ? '语言模型已下载并部署生效！' : res.message, res.success ? 'success' : 'error');
+                      await loadInitialData();
+                    } catch (err: any) {
+                      showToast(`语言模型部署失败: ${err}`, 'error');
+                    } finally {
+                      setDeploying(false);
+                    }
+                  }}
                 />
               )}
 

@@ -1,7 +1,7 @@
-﻿; Inno Setup 6 Script - WeaselTune (Rime Wanxiang Win11 Custom v1.0.3)
+﻿; Inno Setup 6 Script - WeaselTune (Rime Wanxiang Win11 Custom v1.0.5)
 #define MyAppName "WeaselTune"
 #define MyAppShortName "WeaselTune"
-#define MyAppVersion "1.0.3"
+#define MyAppVersion "1.0.5"
 #define MyAppPublisher "ParadoxRin"
 #define MyAppExeName "WeaselTune.exe"
 
@@ -43,10 +43,8 @@ Source: "c:\Users\Rin\Documents\Rime-Download\WeaselTune-src\extras\win11-wanxia
 Source: "c:\Users\Rin\Documents\Rime-Download\Installer-Staging\weasel-0.18.0.0-installer.exe"; DestDir: "{tmp}"; Flags: deleteafterinstall nocompression
 
 ; 3. 万象拼音方案、最新词库、Lua 脚本、Win11 浅/深皮肤、现代任务栏图标
+; （Octagram 语法语言模型已改为在 WeaselTune 中按需下载，不再打包进安装程序）
 Source: "c:\Users\Rin\Documents\Rime-Download\Installer-Staging\rime-user\*"; DestDir: "{userappdata}\Rime"; Flags: ignoreversion recursesubdirs createallsubdirs
-
-; 4. Octagram 语法语言模型（已是高度压缩的二进制文件，跳过二次压缩以大幅提升打包和安装速度）
-Source: "C:\Users\Rin\AppData\Roaming\Rime\wanxiang-lts-zh-hans.gram"; DestDir: "{userappdata}\Rime"; Flags: ignoreversion nocompression
 
 [Icons]
 Name: "{group}\{#MyAppShortName}"; Filename: "{app}\{#MyAppExeName}"; IconFilename: "{app}\rime-app.ico"

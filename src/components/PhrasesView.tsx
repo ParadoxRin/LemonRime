@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { CustomPhraseItem, PhraseFileInfo } from '../types';
+import { CustomPhraseItem } from '../types';
 import { Plus, Trash2, Search, Save, X, FolderOpen, ExternalLink, RefreshCw, FileText } from 'lucide-react';
 import { invoke } from '@tauri-apps/api/core';
 
@@ -28,14 +28,10 @@ export const PhrasesView: React.FC<PhrasesViewProps> = ({
   deploying = false,
   userDir,
   activeSchemaId,
-  activeSchemaName,
   recommendedFile = 'custom_phrase.txt',
-  isDoublePinyin = false,
 }) => {
   const [items, setItems] = useState<CustomPhraseItem[]>(initialPhrases);
   const [selectedFile, setSelectedFile] = useState<string>(currentFileName || recommendedFile);
-  const [phraseFiles, setPhraseFiles] = useState<PhraseFileInfo[]>([]);
-  const [fileLoading, setFileLoading] = useState(false);
 
   const [searchInput, setSearchInput] = useState('');
   const [newText, setNewText] = useState('');
@@ -49,42 +45,6 @@ export const PhrasesView: React.FC<PhrasesViewProps> = ({
   useEffect(() => {
     if (currentFileName) setSelectedFile(currentFileName);
   }, [currentFileName]);
-
-  const refreshFileStatuses = async () => {
-    if (!userDir) return;
-    try {
-      const stats = await invoke<PhraseFileInfo[]>('get_phrase_files_status', {
-        userDir,
-        schemaId: activeSchemaId || null,
-      });
-      setPhraseFiles(stats);
-    } catch (e) {
-      console.warn('获取短语文件状态失败', e);
-    }
-  };
-
-  useEffect(() => {
-    refreshFileStatuses();
-  }, [userDir, activeSchemaId, selectedFile]);
-
-  const handleSwitchFile = async (targetFile: string) => {
-    if (targetFile === selectedFile || !userDir) return;
-    setFileLoading(true);
-    try {
-      const [newItems, , resolvedFile] = await invoke<[CustomPhraseItem[], string[], string]>('get_custom_phrases', {
-        userDir,
-        fileName: targetFile,
-        schemaId: activeSchemaId || null,
-      });
-      setSelectedFile(resolvedFile);
-      setItems(newItems);
-      onPhrasesChange?.(newItems);
-    } catch (err) {
-      console.error('切换短语文件失败:', err);
-    } finally {
-      setFileLoading(false);
-    }
-  };
 
   const updateItems = (next: CustomPhraseItem[]) => {
     setItems(next);
@@ -125,7 +85,6 @@ export const PhrasesView: React.FC<PhrasesViewProps> = ({
 
   const handleSaveCurrent = async () => {
     await onSavePhrases(items, selectedFile);
-    await refreshFileStatuses();
   };
 
   const filtered = searchInput.trim()
@@ -142,11 +101,11 @@ export const PhrasesView: React.FC<PhrasesViewProps> = ({
     <div style={{ display: 'flex', flexDirection: 'column', gap: '16px', paddingBottom: '28px' }}>
       {/* 1. 短语词库与快速新增 */}
       <div className="glass-panel" style={{ padding: '20px', borderRadius: '8px' }}>
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '10px', marginBottom: '4px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '10px', marginBottom: '12px' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
             <FileText size={17} color="var(--accent)" />
             <span style={{ fontSize: '15px', fontWeight: 700, color: 'var(--text-main)' }}>
-              1. 自定义快捷短语（共 {items.length} 条）
+              自定义快捷短语（共 {items.length} 条）
             </span>
           </div>
           <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
@@ -188,10 +147,6 @@ export const PhrasesView: React.FC<PhrasesViewProps> = ({
             )}
           </div>
         </div>
-        <div style={{ fontSize: '12px', color: 'var(--text-muted)', marginBottom: '12px' }}>
-          打简码直接置顶上屏{isWanxiang ? '，保存时自动同步至 custom_phrase.dict.yaml' : ''}。
-        </div>
-
         {/* 紧凑添加栏 */}
         <div style={{ display: 'grid', gridTemplateColumns: '2fr 1.2fr 80px auto', gap: '8px', alignItems: 'center', marginBottom: '12px' }}>
           <input
@@ -260,11 +215,7 @@ export const PhrasesView: React.FC<PhrasesViewProps> = ({
               </tr>
             </thead>
             <tbody>
-              {fileLoading ? (
-                <tr>
-                  <td colSpan={4} style={{ padding: '24px', textAlign: 'center', color: 'var(--text-dim)' }}>正在加载短语...</td>
-                </tr>
-              ) : filtered.length === 0 ? (
+              {filtered.length === 0 ? (
                 <tr>
                   <td colSpan={4} style={{ padding: '24px', textAlign: 'center', color: 'var(--text-dim)' }}>
                     {searchInput ? '没有匹配的短语' : '暂无自定义短语，可在上方输入内容与编码后点击「添加」'}
@@ -314,42 +265,6 @@ export const PhrasesView: React.FC<PhrasesViewProps> = ({
           </table>
         </div>
       </div>
-
-      {/* 2. 低频：全拼 / 双拼短语文件切换（默认收起） */}
-      <details className="glass-panel" style={{ padding: '16px 20px', borderRadius: '8px' }}>
-        <summary style={{ cursor: 'pointer', fontSize: '14px', fontWeight: 700, color: 'var(--text-main)', userSelect: 'none' }}>
-          2. 切换短语文件（当前：{selectedFile} · {activeSchemaName || (isDoublePinyin ? '双拼' : '全拼')}）
-        </summary>
-        <div style={{ marginTop: '12px', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '10px' }}>
-          {(phraseFiles.length > 0 ? phraseFiles : [
-            { file_name: 'custom_phrase.txt', exists: true, phrase_count: items.length, is_recommended: !isDoublePinyin, description: '全拼自定义短语（万象会自动同步 custom_phrase.dict.yaml）' },
-            { file_name: 'custom_phrase_double.txt', exists: false, phrase_count: 0, is_recommended: isDoublePinyin, description: '双拼专用自定义短语' },
-          ]).map((pf) => {
-            const active = pf.file_name === selectedFile;
-            return (
-              <button
-                key={pf.file_name}
-                type="button"
-                onClick={() => handleSwitchFile(pf.file_name)}
-                style={{
-                  padding: '10px 12px',
-                  borderRadius: '6px',
-                  backgroundColor: active ? 'var(--accent-glow)' : 'var(--bg-tertiary)',
-                  border: active ? '1px solid var(--accent)' : '1px solid var(--border)',
-                  cursor: 'pointer',
-                  textAlign: 'left',
-                }}
-              >
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
-                  <span className="mono" style={{ fontSize: '12.5px', fontWeight: 700, color: 'var(--text-main)' }}>{pf.file_name}</span>
-                  <span style={{ fontSize: '11px', color: 'var(--text-dim)' }}>{pf.phrase_count} 条{pf.is_recommended ? ' · 推荐' : ''}</span>
-                </div>
-                <div style={{ fontSize: '11.5px', color: 'var(--text-dim)', marginTop: '4px' }}>{pf.description}</div>
-              </button>
-            );
-          })}
-        </div>
-      </details>
     </div>
   );
 };

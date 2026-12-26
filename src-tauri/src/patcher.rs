@@ -269,6 +269,8 @@ pub struct KeyBindingsConfig {
     pub switcher_abbreviate_options: Option<bool>,
     #[serde(default)]
     pub speller_delimiter: Option<String>,
+    #[serde(default)]
+    pub disabled_wanxiang_hotkeys: Vec<String>,
 }
 
 impl Default for KeyBindingsConfig {
@@ -286,6 +288,7 @@ impl Default for KeyBindingsConfig {
             switcher_fold_options: None,
             switcher_abbreviate_options: None,
             speller_delimiter: None,
+            disabled_wanxiang_hotkeys: Vec::new(),
         }
     }
 }
@@ -1465,6 +1468,33 @@ pub fn build_effective_page_keys_yaml(
     schema_id: &str,
     selected_keys: &[String],
 ) -> String {
+    build_effective_page_keys_yaml_with_disabled(user_dir, schema_id, selected_keys, &[])
+}
+
+fn wanxiang_hotkey_group_of(accept: &str, toggle: &str, send: &str) -> Option<&'static str> {
+    match (accept, toggle, send) {
+        ("Control+e", "english_chinese", _) => Some("english_chinese"),
+        ("Control+a", "tone_hint", _) => Some("tone_hint"),
+        ("Control+s", "tone_display", _) => Some("tone_display"),
+        ("Control+t", "super_tips", _) => Some("super_tips"),
+        ("Control+g", "charset_filter", _) => Some("charset_filter"),
+        ("Control+Shift+4", "s2t", _) | ("Control+Shift+dollar", "s2t", _) => Some("s2t"),
+        ("Control+Shift+3", "ascii_punct", _) | ("Control+Shift+numbersign", "ascii_punct", _) => Some("ascii_punct"),
+        ("Tab", _, "Control+Right") => Some("tab_syllable"),
+        ("Control+w", _, "Control+BackSpace") => Some("ctrl_w_delete"),
+        ("Control+k", "xxxxx", _) => Some("super_sequence"),
+        _ => None,
+    }
+}
+
+pub fn build_effective_page_keys_yaml_with_disabled(
+    user_dir: &str,
+    schema_id: &str,
+    selected_keys: &[String],
+    disabled_hotkeys: &[String],
+) -> String {
+    let disabled_set: std::collections::HashSet<&str> = disabled_hotkeys.iter().map(|s| s.as_str()).collect();
+    let is_wanxiang = schema_id.starts_with("wanxiang");
     let u_path = Path::new(user_dir);
     let build_schema = u_path.join("build").join(format!("{}.schema.yaml", schema_id));
     let mut base_bindings: Option<Vec<serde_yaml::Value>> = None;
@@ -1568,6 +1598,15 @@ pub fn build_effective_page_keys_yaml(
             if let Some(map) = item.as_mapping() {
                 let when = map.get(&serde_yaml::Value::String("when".to_string())).and_then(|v| v.as_str()).unwrap_or("");
                 let accept = map.get(&serde_yaml::Value::String("accept".to_string())).and_then(|v| v.as_str()).unwrap_or("");
+                let toggle = map.get(&serde_yaml::Value::String("toggle".to_string())).and_then(|v| v.as_str()).unwrap_or("");
+                let send = map.get(&serde_yaml::Value::String("send".to_string())).and_then(|v| v.as_str()).unwrap_or("");
+                if is_wanxiang {
+                    if let Some(grp) = wanxiang_hotkey_group_of(accept, toggle, send) {
+                        if disabled_set.contains(grp) {
+                            continue;
+                        }
+                    }
+                }
                 let action = map
                     .get(&serde_yaml::Value::String("send".to_string()))
                     .or_else(|| map.get(&serde_yaml::Value::String("toggle".to_string())))
@@ -1584,6 +1623,38 @@ pub fn build_effective_page_keys_yaml(
             }
         }
 
+        // 若用户重新开启了之前被禁用的万象内置快捷键，确保从 canonical 规则恢复回来
+        if is_wanxiang {
+            let canonical_wx: &[(&str, &str, &str, &str, &str)] = &[
+                ("super_sequence", "composing", "Control+k", "toggle", "xxxxx"),
+                ("ascii_punct", "always", "Control+Shift+3", "toggle", "ascii_punct"),
+                ("ascii_punct", "always", "Control+Shift+numbersign", "toggle", "ascii_punct"),
+                ("s2t", "always", "Control+Shift+4", "toggle", "s2t"),
+                ("s2t", "always", "Control+Shift+dollar", "toggle", "s2t"),
+                ("ctrl_w_delete", "composing", "Control+w", "send", "Control+BackSpace"),
+                ("english_chinese", "has_menu", "Control+e", "toggle", "english_chinese"),
+                ("tone_hint", "has_menu", "Control+a", "toggle", "tone_hint"),
+                ("tone_display", "has_menu", "Control+s", "toggle", "tone_display"),
+                ("super_tips", "has_menu", "Control+t", "toggle", "super_tips"),
+                ("charset_filter", "has_menu", "Control+g", "toggle", "charset_filter"),
+                ("charset_filter", "composing", "Control+g", "toggle", "charset_filter"),
+                ("tab_syllable", "has_menu", "Tab", "send", "Control+Right"),
+                ("tab_syllable", "composing", "Tab", "send", "Control+Right"),
+            ];
+            for (grp, when, accept, act_key, act_val) in canonical_wx {
+                if disabled_set.contains(grp) {
+                    continue;
+                }
+                let sig = format!("{}|{}|\"{}\"", when, accept, act_val);
+                if seen.insert(sig) {
+                    lines.push(format!(
+                        "    - {{ when: \"{}\", accept: \"{}\", {}: \"{}\" }}\n",
+                        when, accept, act_key, act_val
+                    ));
+                }
+            }
+        }
+
         let mut out = String::from("\n  # 翻页与按键绑定 (WeaselTune 完整覆写并关闭 import_preset，彻底清除默认 -/= 等未勾选翻页键)\n");
         out.push_str("  \"key_binder/import_preset\": ~\n");
         let mut selected_buf = String::new();
@@ -1596,6 +1667,12 @@ pub fn build_effective_page_keys_yaml(
                 out.push_str(&l);
             }
             out.push_str(&selected_buf);
+        }
+        if is_wanxiang && disabled_set.contains("super_sequence") {
+            out.push_str("  \"super_sequence/up\": \"\"\n");
+            out.push_str("  \"super_sequence/down\": \"\"\n");
+            out.push_str("  \"super_sequence/pin\": \"\"\n");
+            out.push_str("  \"super_sequence/reset\": \"\"\n");
         }
         return out;
     }
@@ -2859,68 +2936,90 @@ pub fn enumerate_system_fonts() -> Vec<String> {
 
     let mut fonts = BTreeSet::new();
 
-    // 默认高频优质中文与英文无衬线/等宽字体保底
-    let curated = [
-        "Microsoft YaHei UI",
-        "Microsoft YaHei",
-        "Segoe UI",
-        "HarmonyOS Sans SC",
-        "LXGW WenKai",
-        "霞鹜文楷",
-        "PingFang SC",
-        "DengXian",
-        "Source Han Sans CN",
-        "思源黑体",
-        "Noto Sans SC",
-        "Fira Code",
-        "JetBrains Mono",
-        "Cascadia Code",
-        "Consolas",
-        "SimSun",
-        "KaiTi",
-        "FangSong",
+    let style_suffixes = [
+        " Bold Italic",
+        " Bold Oblique",
+        " SemiBold Italic",
+        " Semibold Italic",
+        " Light Italic",
+        " Semilight Italic",
+        " Medium Italic",
+        " ExtraLight Italic",
+        " ExtraBold Italic",
+        " Black Italic",
+        " Regular",
+        " Bold",
+        " Italic",
+        " Oblique",
+        " Light",
+        " Semilight",
+        " SemiLight",
+        " Medium",
+        " Semibold",
+        " SemiBold",
+        " ExtraLight",
+        " ExtraBold",
+        " Heavy",
+        " Black",
+        " Thin",
+        " Normal",
     ];
 
-    for f in &curated {
-        fonts.insert(f.to_string());
-    }
-
-    let hklm = RegKey::predef(HKEY_LOCAL_MACHINE);
-    if let Ok(font_key) = hklm.open_subkey("SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Fonts") {
-        for (name, _) in font_key.enum_values().flatten() {
-            let mut clean = name.clone();
-            if let Some(idx) = clean.find('(') {
-                clean = clean[..idx].trim().to_string();
-            }
-            for part in clean.split('&') {
-                let p = part.trim();
-                if !p.is_empty() && !p.starts_with('@') && p.len() > 1 {
-                    fonts.insert(p.to_string());
+    let mut collect_from_key = |root: winreg::HKEY| {
+        let key = RegKey::predef(root);
+        if let Ok(font_key) = key.open_subkey("SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Fonts") {
+            for (name, _) in font_key.enum_values().flatten() {
+                let mut clean = name.clone();
+                if let Some(idx) = clean.find('(') {
+                    clean = clean[..idx].trim().to_string();
+                }
+                for part in clean.split('&') {
+                    let mut p = part.trim().to_string();
+                    // 去除字重/斜体后缀，还原 DirectWrite 识别的真实字体族名
+                    loop {
+                        let mut stripped = false;
+                        for suf in &style_suffixes {
+                            if p.len() > suf.len() && p.ends_with(suf) {
+                                p = p[..p.len() - suf.len()].trim().to_string();
+                                stripped = true;
+                                break;
+                            }
+                        }
+                        if !stripped {
+                            break;
+                        }
+                    }
+                    if !p.is_empty() && !p.starts_with('@') && p.len() > 1 {
+                        fonts.insert(p);
+                    }
                 }
             }
         }
-    }
+    };
+
+    // 同时枚举系统级 (HKLM) 与当前用户级 (HKCU) 真实已安装字体，不再硬编码注入未安装字体
+    collect_from_key(HKEY_LOCAL_MACHINE);
+    collect_from_key(HKEY_CURRENT_USER);
 
     let mut list: Vec<String> = fonts.into_iter().collect();
     let priority = [
         "Microsoft YaHei UI",
         "Microsoft YaHei",
+        "Segoe UI Variable Text",
         "Segoe UI",
         "HarmonyOS Sans SC",
-        "LXGW WenKai",
-        "霞鹜文楷",
-        "PingFang SC",
         "DengXian",
-        "思源黑体",
-        "Source Han Sans CN",
-        "Fira Code",
-        "JetBrains Mono",
+        "SimHei",
+        "SimSun",
+        "KaiTi",
+        "FangSong",
         "Cascadia Code",
+        "Consolas",
     ];
 
     list.sort_by(|a, b| {
-        let a_pos = priority.iter().position(|&x| x == a.as_str()).unwrap_or(usize::MAX);
-        let b_pos = priority.iter().position(|&x| x == b.as_str()).unwrap_or(usize::MAX);
+        let a_pos = priority.iter().position(|&x| x.eq_ignore_ascii_case(a.as_str())).unwrap_or(usize::MAX);
+        let b_pos = priority.iter().position(|&x| x.eq_ignore_ascii_case(b.as_str())).unwrap_or(usize::MAX);
         a_pos.cmp(&b_pos).then_with(|| a.to_lowercase().cmp(&b.to_lowercase()))
     });
 
@@ -5855,6 +5954,39 @@ pub fn load_unified_config(user_dir: &str) -> UnifiedFullConfig {
                 if let Some(s) = lookup_yaml_flat_or_path(patch, "speller/delimiter", &["speller", "delimiter"]).and_then(|v| v.as_str()) {
                     key_bindings.speller_delimiter = Some(s.to_string());
                 }
+                // 探测万象内置组合快捷键哪些被用户关闭
+                if let Some(seq) = lookup_yaml_flat_or_path(patch, "key_binder/bindings", &["key_binder", "bindings"]).and_then(|v| v.as_sequence()) {
+                    let mut present = std::collections::HashSet::new();
+                    for item in seq {
+                        if let Some(map) = item.as_mapping() {
+                            let accept = map.get(&serde_yaml::Value::String("accept".to_string())).and_then(|v| v.as_str()).unwrap_or("");
+                            let toggle = map.get(&serde_yaml::Value::String("toggle".to_string())).and_then(|v| v.as_str()).unwrap_or("");
+                            let send = map.get(&serde_yaml::Value::String("send".to_string())).and_then(|v| v.as_str()).unwrap_or("");
+                            if let Some(grp) = wanxiang_hotkey_group_of(accept, toggle, send) {
+                                present.insert(grp);
+                            }
+                        }
+                    }
+                    let all_groups = [
+                        "english_chinese",
+                        "tone_hint",
+                        "tone_display",
+                        "super_tips",
+                        "charset_filter",
+                        "s2t",
+                        "ascii_punct",
+                        "tab_syllable",
+                        "ctrl_w_delete",
+                    ];
+                    for grp in all_groups {
+                        if !present.contains(grp) {
+                            key_bindings.disabled_wanxiang_hotkeys.push(grp.to_string());
+                        }
+                    }
+                }
+                if lookup_yaml_flat_or_path(patch, "super_sequence/up", &["super_sequence", "up"]).and_then(|v| v.as_str()) == Some("") {
+                    key_bindings.disabled_wanxiang_hotkeys.push("super_sequence".to_string());
+                }
             }
         }
     }
@@ -7316,7 +7448,12 @@ pub fn save_unified_config(user_dir: &str, config: UnifiedFullConfig) -> Result<
             if !is_non_full_pinyin_schema(wx_id) && !wx_is_non_full_pinyin {
                 wx_yaml.push_str(&fuzzy_yaml_block);
             }
-            wx_yaml.push_str(&build_effective_page_keys_yaml(user_dir, wx_id, &config.key_bindings.page_up_down_keys));
+            wx_yaml.push_str(&build_effective_page_keys_yaml_with_disabled(
+                user_dir,
+                wx_id,
+                &config.key_bindings.page_up_down_keys,
+                &config.key_bindings.disabled_wanxiang_hotkeys,
+            ));
             wx_yaml.push_str(&custom_punct_yaml_block);
             wx_yaml.push_str(stats_filter_block);
             wx_yaml.push_str(&custom_lua_yaml_block);

@@ -130,6 +130,7 @@ export interface KeyBindingsConfig {
   switcher_fold_options?: boolean; // 状态面板是否折叠显示开关
   switcher_abbreviate_options?: boolean; // 折叠时是否缩写开关名称
   speller_delimiter?: string; // 编码分隔符, 默认 " '"
+  disabled_wanxiang_hotkeys?: string[]; // 已关闭的万象内置组合快捷键 ID 列表
 }
 
 export interface FuzzyPinyinConfig {
