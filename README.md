@@ -22,16 +22,10 @@
 ## 🖼️ 界面预览
 
 ### 外观与渲染（1:1 实时候选框模拟器 + Win11 微软拼音双皮肤）
-![外观与渲染](./docs/screenshots/appearance.png)
+![外观与渲染](./docs/screenshots/appearance.jpg)
 
-### 仪表盘（运行环境与一键部署）
-![仪表盘](./docs/screenshots/dashboard.png)
-
-### 中英文与按键（精细中英切换键与万象组合快捷键）
+### 中英文与按键（锁定纯中文模式与精细按键控制）
 ![中英文与按键](./docs/screenshots/keys.png)
-
-### 词库与特性（语言模型按需下载、常用开关与词库挂载）
-![词库与特性](./docs/screenshots/wanxiang.png)
 
 ---
 
