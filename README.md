@@ -21,9 +21,9 @@
 
 ---
 
-## 🖼️ 界面预览
+## 界面预览
 
-### 外观与渲染（1:1 实时候选框模拟器 + Win11 微软拼音双皮肤）
+### 外观与渲染（Win11 微软拼音双皮肤）
 ![外观与渲染](./docs/screenshots/appearance.jpg)
 
 ### 中英文与按键（锁定纯中文模式与精细按键控制）
@@ -31,7 +31,7 @@
 
 ---
 
-## 📦 一键安装
+## 一键安装
 
 前往 [GitHub Releases](https://github.com/ParadoxRin/LemonRime/releases/latest) 下载 `LemonRime-Win11-Setup.exe` 双击运行，即可全自动完成安装与部署：
 
@@ -41,8 +41,8 @@
 | :--- | :--- |
 | **小狼毫引擎 `Weasel 0.18.0`** | 静默安装并注册 Windows TSF 输入法，自动完成首次全量部署（未检测到系统 `ENG` 键盘时自动放开 Shift 切换防变砖） |
 | **万象拼音 + 全部 14 个官方词库** | 默认启用 7 个核心词库；另已预置**医学、化学、药品、物种、台风、方言、诗词** 7 个专业词库 |
-| **Octagram 语法模型（按需下载）** | 已从安装包移出（节省 ~366 MB），如需长句整句预测，在控制台「词库与特性」选择直连或国内镜像源点击 **「下载并启用」** 即可一键下载并自动部署 |
-| **Win11 微软拼音明/暗双皮肤** | 像素级对齐同心圆角、独立候选槽距、选中竖条 `❙`、彩色 Emoji 字体回退链与灰度抗锯齿 |
+| **Octagram 语法模型（按需下载）** | 已从安装包移出，如需长句整句预测，在控制台「词库与特性」选择直连或国内镜像源点击 **「下载并启用」** 即可一键下载并自动部署 |
+| **Win11 微软拼音明/暗双皮肤** | 像素级对齐同心圆角、独立候选槽距、选中竖条 `❙`、彩色 Emoji 字体回退链与灰度抗锯齿 （比Rime自带的好看）|
 | **全新透明图标体系** | 应用、窗口、快捷方式与 Windows 任务栏输入法本体采用**透明 3D 柠檬 🍋**；任务栏中英状态采用与系统 `ENG` 一致的无底框纯文字 **`CN` / `EN`** |
 | **完整卸载程序** | 在 Windows **设置 → 应用 → 已安装的应用** 搜索 **`LemonRime`** 即可卸载，一键停服、恢复 TSF 默认图标、静默卸载小狼毫并可选彻底清理 `%APPDATA%\Rime` |
 
@@ -114,37 +114,5 @@ npm run build:portable
 
 ## 📂 项目结构
 
-```text
-LemonRime/
-├── src-tauri/                          # Rust 后端（Tauri 2）
-│   └── src/
-│       ├── patcher.rs                  # Rime *.custom.yaml 无损补丁、万象声调补全与 .scel/.bdict 解析
-│       ├── detector.rs                 # 小狼毫环境、方案与词库探测
-│       ├── deployer.rs                 # WeaselDeployer 静默部署调用
-│       ├── phrases.rs                  # custom_phrase.dict.yaml / .txt 读写
-│       ├── backup.rs                   # 本地时间戳备份、Diff 对比与迁移包
-│       ├── schema_store.rs             # Octagram 语言模型按需流式下载
-│       └── lib.rs                      # Tauri IPC、系统主题/ENG 探测与 31 项单元测试
-├── src/                                # React + TypeScript 前端（Win11 Fluent UI）
-│   ├── App.tsx                         # 资源管理器风格壳层与深浅色同步
-│   ├── index.css                       # WinUI 3 Fluent 样式变量与控件
-│   └── components/
-│       ├── DashboardView.tsx           # 仪表盘与快捷入口
-│       ├── KeysView.tsx                # 中英文切换、万象组合快捷键与标点映射
-│       ├── WanxiangCoreView.tsx        # 语言模型、常用开关、14 官方词库与外部词库导入
-│       ├── WanxiangQuickCmdsCard.tsx   # 万象快捷指令开关与触发键
-│       ├── WanxiangAdvancedCard.tsx    # 万象 12 个扩展高级模块覆写
-│       ├── PhrasesView.tsx             # 自定义短语管理
-│       ├── AppearanceView.tsx          # 外观皮肤、本机字体与布局参数
-│       ├── CandidatePreview.tsx        # 1:1 实时候选框模拟器与真机对照框
-│       └── BackupDiffView.tsx          # 本地快照 Diff 审查、回滚与迁移包
-└── extras/win11-wanxiang/              # Win11 定制版安装引导配套资产
-    ├── win11-ms-pinyin.weasel.custom.yaml  # Win11 微软拼音明/暗双皮肤补丁
-    ├── default.custom.yaml             # 全局输入与按键默认补丁
-    ├── wanxiang.custom.yaml            # 万象拼音默认调优补丁
-    ├── icons/                          # 3D 柠檬应用图标与纯文字 CN / EN 状态图标
-    ├── lua/wanxiang/emoji_pos3.lua     # Emoji 候选顺延第 3 位与去重 Lua 过滤器
-    ├── deploy-weasel.ps1               # 安装后自动部署、字体自愈、ENG 安全检查与 TSF 图标注册脚本
-    ├── uninstall-all.ps1               # 一键完整卸载脚本
-    └── Rime-Wanxiang-Win11.iss         # Inno Setup 6 安装包脚本
+项目结束！完结撒柠檬🍋🍋🍋🍋
 ```
