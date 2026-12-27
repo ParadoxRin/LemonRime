@@ -49,6 +49,44 @@ fn get_system_theme() -> String {
     "light".to_string()
 }
 
+/// 检测 Windows 系统是否安装了英文键盘（如 en-US / ENG），用于「锁定纯中文模式」防误锁提示
+#[tauri::command]
+fn has_english_keyboard() -> bool {
+    #[cfg(target_os = "windows")]
+    {
+        use winreg::enums::HKEY_CURRENT_USER;
+        use winreg::RegKey;
+        let hkcu = RegKey::predef(HKEY_CURRENT_USER);
+        if let Ok(key) = hkcu.open_subkey("Control Panel\\International\\User Profile") {
+            if let Ok(langs) = key.get_value::<Vec<String>, _>("Languages") {
+                if langs.iter().any(|l| {
+                    let low = l.to_lowercase();
+                    low == "en" || low.starts_with("en-")
+                }) {
+                    return true;
+                }
+            }
+        }
+        if let Ok(preload) = hkcu.open_subkey("Keyboard Layout\\Preload") {
+            for item in preload.enum_values().flatten() {
+                let val_str = format!("{:?}", item.1).to_lowercase();
+                if val_str.contains("0409")
+                    || val_str.contains("0809")
+                    || val_str.contains("0c09")
+                    || val_str.contains("1009")
+                {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
+        true
+    }
+}
+
 #[tauri::command]
 fn get_environment_status() -> EnvironmentStatus {
     inspect_environment()
@@ -108,6 +146,34 @@ async fn save_config_and_deploy(
 }
 
 #[tauri::command]
+async fn apply_weasel_appearance_instant(
+    user_dir: String,
+    config: UnifiedFullConfig,
+) -> Result<DeployResult, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        // 1. 持久化写入 weasel.custom.yaml（确保后续完整部署不会丢失外观修改）
+        save_weasel_config(&user_dir, &config)?;
+
+        // 2. 直接热合并至 build/weasel.yaml 并轻量重启 WeaselServer.exe（~0.3s）
+        let patched_build = patcher::apply_weasel_patch_to_build(&user_dir)?;
+        if patched_build {
+            let _ = deployer::fast_reload_weasel_server();
+            Ok(DeployResult {
+                success: true,
+                message: "修改成功".to_string(),
+                deployer_used: "instant_weasel_reload".to_string(),
+            })
+        } else {
+            // 若 build/weasel.yaml 尚未生成（首次部署前），自动回退至标准部署
+            let res = trigger_deploy(None);
+            Ok(res)
+        }
+    })
+    .await
+    .map_err(|e| format!("外观即时应用任务执行异常: {}", e))?
+}
+
+#[tauri::command]
 async fn trigger_weasel_deploy(deployer_path: Option<String>) -> DeployResult {
     tauri::async_runtime::spawn_blocking(move || {
         trigger_deploy(deployer_path)
@@ -116,6 +182,59 @@ async fn trigger_weasel_deploy(deployer_path: Option<String>) -> DeployResult {
         message: format!("部署任务调度异常: {}", e),
         deployer_used: String::new(),
     })
+}
+
+#[tauri::command]
+async fn restart_weasel_server() -> DeployResult {
+    tauri::async_runtime::spawn_blocking(move || {
+        deployer::force_restart_weasel_server()
+    })
+    .await
+    .unwrap_or_else(|e| DeployResult {
+        success: false,
+        message: format!("重启小狼毫异常: {}", e),
+        deployer_used: String::new(),
+    })
+}
+
+#[tauri::command]
+async fn reset_to_win11_defaults(user_dir: String) -> Result<DeployResult, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let u_path = std::path::Path::new(&user_dir);
+        if !u_path.exists() {
+            std::fs::create_dir_all(u_path).map_err(|e| format!("无法创建 Rime 目录: {}", e))?;
+        }
+
+        // 1. 恢复前自动创建安全备份快照，随时可在「本地备份与恢复」中回滚
+        let _ = create_snapshot(&user_dir, Some("before_reset_defaults"));
+
+        // 2. 写入内置的 Win11 万象出厂默认补丁
+        const DEFAULT_WEASEL: &str = include_str!("../../extras/win11-wanxiang/win11-ms-pinyin.weasel.custom.yaml");
+        const DEFAULT_GLOBAL: &str = include_str!("../../extras/win11-wanxiang/default.custom.yaml");
+        const DEFAULT_WANXIANG: &str = include_str!("../../extras/win11-wanxiang/wanxiang.custom.yaml");
+
+        std::fs::write(u_path.join("weasel.custom.yaml"), DEFAULT_WEASEL)
+            .map_err(|e| format!("恢复 weasel.custom.yaml 失败: {}", e))?;
+        std::fs::write(u_path.join("default.custom.yaml"), DEFAULT_GLOBAL)
+            .map_err(|e| format!("恢复 default.custom.yaml 失败: {}", e))?;
+        std::fs::write(u_path.join("wanxiang.custom.yaml"), DEFAULT_WANXIANG)
+            .map_err(|e| format!("恢复 wanxiang.custom.yaml 失败: {}", e))?;
+
+        // 3. 重新部署并重启小狼毫服务
+        let deploy_res = trigger_deploy(None);
+        let _ = deployer::force_restart_weasel_server();
+        Ok(DeployResult {
+            success: deploy_res.success,
+            message: if deploy_res.success {
+                "已恢复 Win11 万象默认配置并完成部署（原配置已自动备份至快照）！".to_string()
+            } else {
+                deploy_res.message
+            },
+            deployer_used: deploy_res.deployer_used,
+        })
+    })
+    .await
+    .map_err(|e| format!("恢复默认配置任务异常: {}", e))?
 }
 
 #[tauri::command]
@@ -607,11 +726,15 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             set_window_theme,
             get_system_theme,
+            has_english_keyboard,
             get_environment_status,
             get_system_applications,
             get_full_config,
             save_config_and_deploy,
+            apply_weasel_appearance_instant,
             trigger_weasel_deploy,
+            restart_weasel_server,
+            reset_to_win11_defaults,
             get_custom_phrases,
             save_phrases,
             list_backup_snapshots,
@@ -2581,6 +2704,8 @@ key_binder:
         assert!(reloaded_fc.key_bindings.force_chinese_mode);
         let wx_fc = std::fs::read_to_string(temp_dir.join("wanxiang.custom.yaml")).unwrap();
         assert!(wx_fc.contains("\"switches/@0/reset\": 0"));
+        assert!(wx_fc.contains("lua_filter@*wanxiang.emoji_pos3"));
+        assert!(temp_dir.join("lua").join("wanxiang").join("emoji_pos3.lua").exists());
 
         let _ = std::fs::remove_dir_all(&temp_dir);
     }
@@ -2602,5 +2727,71 @@ key_binder:
         let entries = patcher::parse_baidu_bdict(&buf).expect("应成功解析合成 .bdict");
         assert_eq!(entries.len(), 1);
         assert_eq!(entries[0], ("万象".to_string(), "wan xiang".to_string(), 1));
+    }
+
+    #[test]
+    fn test_apply_weasel_patch_to_build_instant() {
+        let temp_dir = std::env::temp_dir().join("weaseltune_test_instant_weasel_build");
+        let _ = std::fs::remove_dir_all(&temp_dir);
+        std::fs::create_dir_all(temp_dir.join("build")).unwrap();
+        let u_str = temp_dir.to_str().unwrap();
+
+        std::fs::write(
+            temp_dir.join("build").join("weasel.yaml"),
+            r#"
+__build_info:
+  rime_version: 1.18.0
+  timestamps:
+    weasel: 1000
+    weasel.custom: 1000
+style:
+  color_scheme: aqua
+  color_scheme_dark: win11_ms_pinyin_dark
+  label_font_face: Consolas
+  font_point: 11
+  layout:
+    corner_radius: 8
+    margin_x: 14
+    hilite_padding_x: 10
+"#,
+        )
+        .unwrap();
+
+        let mut cfg = patcher::load_unified_config(u_str);
+        cfg.style.color_scheme = "win11_ms_pinyin_light".to_string();
+        cfg.style.color_scheme_dark = Some("".to_string()); // 切回跟随默认
+        cfg.style.label_font_face = None; // 清除独立编号字体
+        cfg.style.hilite_padding_x = None; // 清除独立水平内边距
+        cfg.style.font_point = 15;
+        cfg.style.corner_radius = 12;
+        cfg.style.margin_x = 18;
+        patcher::save_weasel_config(u_str, &cfg).unwrap();
+
+        let applied = patcher::apply_weasel_patch_to_build(u_str).unwrap();
+        assert!(applied);
+
+        let build_after = std::fs::read_to_string(temp_dir.join("build").join("weasel.yaml")).unwrap();
+        let val: serde_yaml::Value = serde_yaml::from_str(&build_after).unwrap();
+        assert_eq!(val["style"]["color_scheme"].as_str(), Some("win11_ms_pinyin_light"));
+        assert!(val["style"].get("color_scheme_dark").is_none(), "切回跟随默认皮肤后应清除 color_scheme_dark");
+        assert!(val["style"].get("label_font_face").is_none(), "清除独立编号字体后应同步删除 build 中的旧键");
+        assert!(val["style"]["layout"].get("hilite_padding_x").is_none(), "清除可选布局参数后应同步删除 build 中的旧键");
+        assert_eq!(val["style"]["font_point"].as_u64(), Some(15));
+        assert_eq!(val["style"]["layout"]["corner_radius"].as_u64(), Some(12));
+        assert_eq!(val["style"]["layout"]["margin_x"].as_u64(), Some(18));
+
+        // 顺带验证 Emoji 字体回退纠偏：确保 Segoe UI Emoji 始终位于 Segoe UI Variable Text / Segoe UI Symbol 之前
+        assert_eq!(
+            patcher::normalize_emoji_font_fallback(
+                "Microsoft YaHei UI, Segoe UI Variable Text, Segoe UI Symbol, HarmonyOS Sans SC, Segoe UI Emoji"
+            ),
+            "Microsoft YaHei UI, Segoe UI Emoji, Segoe UI Variable Text, Segoe UI Symbol, HarmonyOS Sans SC"
+        );
+        assert_eq!(
+            patcher::normalize_emoji_font_fallback("HarmonyOS Sans SC"),
+            "HarmonyOS Sans SC"
+        );
+
+        let _ = std::fs::remove_dir_all(&temp_dir);
     }
 }

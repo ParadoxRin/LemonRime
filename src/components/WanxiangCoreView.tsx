@@ -24,6 +24,7 @@ interface WanxiangCoreViewProps {
   onTogglesChange: (toggles: RimeIceToggles) => void;
   onWanxiangAdvancedChange: (next: WanxiangAdvancedConfig) => void;
   onCustomDictsChange?: (next: CustomDictItem[]) => void;
+  onDictMountsChanged?: () => void;
   onGrammarDownloadedAndEnable?: (nextToggles: RimeIceToggles) => Promise<void> | void;
 }
 
@@ -38,6 +39,7 @@ export const WanxiangCoreView: React.FC<WanxiangCoreViewProps> = ({
   onTogglesChange,
   onWanxiangAdvancedChange,
   onCustomDictsChange,
+  onDictMountsChanged,
   onGrammarDownloadedAndEnable,
 }) => {
   const [mountsInfo, setMountsInfo] = useState<SchemaDictMountsInfo | null>(null);
@@ -48,6 +50,8 @@ export const WanxiangCoreView: React.FC<WanxiangCoreViewProps> = ({
   const [downloadingGrammar, setDownloadingGrammar] = useState(false);
   const [grammarProgress, setGrammarProgress] = useState<{ percent: number; message: string } | null>(null);
   const [grammarError, setGrammarError] = useState<string | null>(null);
+  const [mirrorMode, setMirrorMode] = useState<string>('direct');
+  const [customMirror, setCustomMirror] = useState<string>('');
 
   const loadMounts = async () => {
     if (!userDir) return;
@@ -78,6 +82,7 @@ export const WanxiangCoreView: React.FC<WanxiangCoreViewProps> = ({
         enabled: nextEnabled,
       });
       setMountsInfo(updated);
+      onDictMountsChanged?.();
     } catch (e: any) {
       console.error('切换词库挂载失败:', e);
       setMountError(`切换词库失败：${typeof e === 'string' ? e : e?.message || '请检查 wanxiang.dict.yaml'}`);
@@ -169,14 +174,25 @@ export const WanxiangCoreView: React.FC<WanxiangCoreViewProps> = ({
       return;
     }
     // 本地尚无 .gram 文件：按需下载并自动启用与部署
+    const resolvedMirror =
+      mirrorMode === 'direct'
+        ? null
+        : mirrorMode === 'custom'
+          ? customMirror.trim() || null
+          : mirrorMode;
     setDownloadingGrammar(true);
-    setGrammarProgress({ percent: 0, message: '正在连接 GitHub 下载 wanxiang-lts-zh-hans.gram...' });
+    setGrammarProgress({
+      percent: 0,
+      message: resolvedMirror
+        ? `正在通过镜像 (${resolvedMirror}) 下载 wanxiang-lts-zh-hans.gram...`
+        : '正在连接 GitHub 下载 wanxiang-lts-zh-hans.gram...',
+    });
     try {
       await invoke('install_or_update_schema', {
         userDir: userDir || '',
         itemId: 'wanxiang_grammar',
         variantId: null,
-        mirrorPrefix: null,
+        mirrorPrefix: resolvedMirror,
         autoDeploy: false,
         cleanOthers: false,
       });
@@ -203,7 +219,7 @@ export const WanxiangCoreView: React.FC<WanxiangCoreViewProps> = ({
     { key: 'enable_user_dict', title: '动态自动调频', desc: '根据个人常用词自动提升候选顺位（推荐开启）' },
     { key: 'abbrev', title: '公共简码加速', desc: '常用词与短语支持更短的简码输入' },
     { key: 'charset_filter', title: '全字集检索', desc: '开启检索生僻大字集；关闭仅保留 8105 通用规范字' },
-    { key: 'emoji', title: 'Emoji 表情候选', desc: '输入中文词时在候选中附带对应 Emoji' },
+    { key: 'emoji', title: 'Emoji 表情候选', desc: '输入中文词时在候选中附带对应 Emoji（自动延后至第 3 候选位）' },
     { key: 'chinese_english', title: '英译中注释', desc: '输入英文单词时在候选旁显示中文释义' },
     { key: 'spelling_hints', title: '候选声调注释', desc: '在汉字候选词旁显示带声调的拼音注释' },
     { key: 'tone_display', title: '编码区声调显示', desc: '输入拼音时在编码区实时显示声调符号' },
@@ -290,6 +306,31 @@ export const WanxiangCoreView: React.FC<WanxiangCoreViewProps> = ({
                 </label>
               </div>
             </div>
+
+            {availableGrammarModels.length === 0 && !downloadingGrammar && (
+              <div style={{ marginTop: '10px', paddingTop: '10px', borderTop: '1px solid var(--border)', display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                <span style={{ fontSize: '11.5px', color: 'var(--text-dim)' }}>下载线路（国内无法直连 GitHub 时可切换公共镜像）：</span>
+                <select
+                  value={mirrorMode}
+                  onChange={(e) => setMirrorMode(e.target.value)}
+                  style={{ padding: '4px 8px', fontSize: '11.5px', borderRadius: '4px' }}
+                >
+                  <option value="direct">直连 GitHub（默认）</option>
+                  <option value="https://ghfast.top">ghfast.top 公共加速</option>
+                  <option value="https://gh-proxy.com">gh-proxy.com 公共加速</option>
+                  <option value="custom">自定义镜像前缀...</option>
+                </select>
+                {mirrorMode === 'custom' && (
+                  <input
+                    type="text"
+                    value={customMirror}
+                    onChange={(e) => setCustomMirror(e.target.value)}
+                    placeholder="如 https://ghfast.top"
+                    style={{ width: '190px', padding: '4px 8px', fontSize: '11.5px' }}
+                  />
+                )}
+              </div>
+            )}
 
             {downloadingGrammar && grammarProgress && (
               <div style={{ marginTop: '10px', display: 'flex', flexDirection: 'column', gap: '6px' }}>
@@ -532,8 +573,13 @@ export const WanxiangCoreView: React.FC<WanxiangCoreViewProps> = ({
         {/* 已导入的外部/搜狗词库列表 */}
         {customDicts.length > 0 && (
           <div style={{ marginTop: '14px', paddingTop: '12px', borderTop: '1px solid var(--border)' }}>
-            <div style={{ fontSize: '12.5px', fontWeight: 700, color: 'var(--text-main)', marginBottom: '8px' }}>
-              已导入的外部词库（{customDicts.filter((d) => d.enabled).length} / {customDicts.length} 已启用）
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '6px', marginBottom: '8px' }}>
+              <span style={{ fontSize: '12.5px', fontWeight: 700, color: 'var(--text-main)' }}>
+                已导入的外部词库（{customDicts.filter((d) => d.enabled).length} / {customDicts.length} 已启用）
+              </span>
+              <span style={{ fontSize: '11px', color: 'var(--text-dim)' }}>
+                非官方词库部署时按单字表自动补全万象声调，极少数多音字可能存在声调偏差
+              </span>
             </div>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '8px' }}>
               {customDicts.map((cd) => (
@@ -556,8 +602,24 @@ export const WanxiangCoreView: React.FC<WanxiangCoreViewProps> = ({
                     style={{ width: '15px', height: '15px', flexShrink: 0, cursor: 'pointer' }}
                   />
                   <div style={{ minWidth: 0, flex: 1 }}>
-                    <div style={{ fontSize: '13px', fontWeight: 600, color: 'var(--text-main)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                      {cd.description || cd.file_name}
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                      <span
+                        style={{
+                          fontSize: '10px',
+                          fontWeight: 700,
+                          padding: '1px 5px',
+                          borderRadius: '4px',
+                          backgroundColor: 'rgba(245, 158, 11, 0.16)',
+                          color: '#f59e0b',
+                          border: '1px solid rgba(245, 158, 11, 0.35)',
+                          flexShrink: 0,
+                        }}
+                      >
+                        非官方
+                      </span>
+                      <span style={{ fontSize: '13px', fontWeight: 600, color: 'var(--text-main)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                        {cd.description || cd.file_name}
+                      </span>
                     </div>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginTop: '2px' }}>
                       <span className="mono" style={{ fontSize: '11px', color: 'var(--text-dim)' }}>{cd.name}</span>

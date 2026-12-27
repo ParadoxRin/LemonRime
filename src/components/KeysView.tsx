@@ -1,7 +1,8 @@
 import React, { useState, useRef, useEffect } from 'react';
+import { invoke } from '@tauri-apps/api/core';
 import { KeyBindingsConfig, SchemaItem, CustomPunctRule } from '../types';
 import { CustomPunctCard } from './CustomPunctCard';
-import { Keyboard, ArrowUpDown, Check, SlidersHorizontal, X, Radio, Command, Hash } from 'lucide-react';
+import { Keyboard, ArrowUpDown, Check, SlidersHorizontal, X, Radio, Command, Hash, AlertTriangle } from 'lucide-react';
 
 interface KeysViewProps {
   keyBindings: KeyBindingsConfig;
@@ -21,7 +22,14 @@ export const KeysView: React.FC<KeysViewProps> = ({
   const [isRecording, setIsRecording] = useState(false);
   const [recordedHotkey, setRecordedHotkey] = useState<string | null>(null);
   const [recordedKeysDisplay, setRecordedKeysDisplay] = useState<string[]>([]);
+  const [hasEngKeyboard, setHasEngKeyboard] = useState<boolean>(true);
   const recordInputRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    invoke<boolean>('has_english_keyboard')
+      .then((ok) => setHasEngKeyboard(ok))
+      .catch(() => setHasEngKeyboard(true));
+  }, []);
 
   useEffect(() => {
     if (isRecording && recordInputRef.current) {
@@ -171,6 +179,14 @@ export const KeysView: React.FC<KeysViewProps> = ({
 
   const handleToggleForceChinese = (enabled: boolean) => {
     if (enabled) {
+      if (
+        !hasEngKeyboard &&
+        !confirm(
+          '未检测到 Windows 系统英文键盘（ENG）。\n\n开启「锁定纯中文模式」后，Rime 内部将禁用 Shift / Caps Lock 中英切换。如果系统没有英文键盘，可能会导致难以输入英文。\n\n建议先在 Windows「设置 → 时间和语言 → 语言和区域」中添加英语键盘。\n\n确定仍要开启吗？'
+        )
+      ) {
+        return;
+      }
       updateKb({
         force_chinese_mode: true,
         caps_lock: 'noop',
@@ -239,6 +255,26 @@ export const KeysView: React.FC<KeysViewProps> = ({
             <span className="slider"></span>
           </label>
         </div>
+
+        {!hasEngKeyboard && (
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: '8px',
+              padding: '8px 12px',
+              marginBottom: '12px',
+              borderRadius: '6px',
+              backgroundColor: 'rgba(245, 158, 11, 0.12)',
+              border: '1px solid rgba(245, 158, 11, 0.35)',
+              fontSize: '12px',
+              color: '#f59e0b',
+            }}
+          >
+            <AlertTriangle size={14} style={{ flexShrink: 0 }} />
+            <span>未检测到 Windows 英文键盘（ENG），如需使用「锁定纯中文模式」，建议先在系统设置中添加英语键盘以配合 Win+Space 切换。</span>
+          </div>
+        )}
 
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '12px', opacity: forceChinese ? 0.52 : 1 }}>
           <div>

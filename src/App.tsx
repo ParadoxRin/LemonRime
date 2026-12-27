@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef, useMemo } from 'react';
 import { invoke } from '@tauri-apps/api/core';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import packageJson from '../package.json';
@@ -27,11 +27,13 @@ import {
   History,
   FolderOpen,
   RefreshCw,
-  Save,
   CheckCircle2,
   AlertCircle,
   Sun,
   Moon,
+  Power,
+  ChevronDown,
+  RotateCcw,
 } from 'lucide-react';
 
 export function App() {
@@ -48,8 +50,26 @@ export function App() {
   const [deploying, setDeploying] = useState(false);
   const [hasNonWeaselEdits, setHasNonWeaselEdits] = useState(false);
   const [phrasesDirty, setPhrasesDirty] = useState(false);
+  const [dictMountsDirty, setDictMountsDirty] = useState(false);
   const [toastMessage, setToastMessage] = useState<{ text: string; type: 'success' | 'error' } | null>(null);
+  const [instantToast, setInstantToast] = useState<string | null>(null);
+  const [showCloseGuardModal, setShowCloseGuardModal] = useState(false);
+  const [showRestartMenu, setShowRestartMenu] = useState(false);
+  const [restartingRime, setRestartingRime] = useState(false);
   const [lastDeployResult, setLastDeployResult] = useState<DeployResult | null>(null);
+  const restartMenuRef = useRef<HTMLDivElement | null>(null);
+
+  const savedBaselineRef = useRef<UnifiedFullConfig | null>(null);
+  const envRef = useRef<EnvironmentStatus | null>(null);
+  const instantTimerRef = useRef<number | null>(null);
+  const pendingInstantConfigRef = useRef<UnifiedFullConfig | null>(null);
+  const instantToastTimerRef = useRef<number | null>(null);
+  const allowCloseRef = useRef(false);
+  const pendingChangesRef = useRef<string[]>([]);
+
+  useEffect(() => {
+    envRef.current = env;
+  }, [env]);
 
   // 主题模式管理 (auto: 自动跟随 Windows 系统 | light | dark)
   const [themeMode, setThemeMode] = useState<'auto' | 'light' | 'dark'>(() => {
@@ -110,6 +130,132 @@ export function App() {
     setTimeout(() => setToastMessage(null), 4000);
   };
 
+  const showInstantSuccess = () => {
+    setInstantToast('修改成功');
+    if (instantToastTimerRef.current) {
+      window.clearTimeout(instantToastTimerRef.current);
+    }
+    instantToastTimerRef.current = window.setTimeout(() => {
+      setInstantToast(null);
+    }, 1500);
+  };
+
+  // 外观与渲染（不含 page_size）：380ms 防抖后直接热更新 build/weasel.yaml 并轻量刷新，完成后弹出 1.5s「修改成功」
+  const flushInstantAppearanceNow = async (targetCfg: UnifiedFullConfig) => {
+    const userDir = envRef.current?.rime_user_dir;
+    if (!userDir) return;
+    pendingInstantConfigRef.current = null;
+    try {
+      await invoke<DeployResult>('apply_weasel_appearance_instant', {
+        userDir,
+        config: targetCfg,
+      });
+      if (savedBaselineRef.current) {
+        savedBaselineRef.current = {
+          ...savedBaselineRef.current,
+          style: { ...targetCfg.style, page_size: savedBaselineRef.current.style.page_size },
+          preset_schemes: JSON.parse(JSON.stringify(targetCfg.preset_schemes)),
+        };
+      }
+      showInstantSuccess();
+    } catch (err: any) {
+      showToast(`外观即时应用失败: ${err}`, 'error');
+    }
+  };
+
+  const scheduleInstantAppearanceApply = (nextConfig: UnifiedFullConfig) => {
+    if (!envRef.current?.rime_user_dir) return;
+    pendingInstantConfigRef.current = nextConfig;
+    if (instantTimerRef.current) {
+      window.clearTimeout(instantTimerRef.current);
+    }
+    instantTimerRef.current = window.setTimeout(() => {
+      instantTimerRef.current = null;
+      const latest = pendingInstantConfigRef.current;
+      if (latest) {
+        void flushInstantAppearanceNow(latest);
+      }
+    }, 380);
+  };
+
+  // 计算尚未「保存并重新部署」的非即时修改项（用于 BIOS 风格关闭拦截弹窗）
+  const pendingChanges = useMemo<string[]>(() => {
+    const list: string[] = [];
+    const base = savedBaselineRef.current;
+    if (config && base) {
+      if (config.style.page_size !== base.style.page_size) {
+        list.push(`每页候选词个数（${base.style.page_size} 词 → ${config.style.page_size} 词）`);
+      }
+      if (JSON.stringify(config.key_bindings) !== JSON.stringify(base.key_bindings)) {
+        list.push('中英文切换与按键设置');
+      }
+      if (JSON.stringify(config.rime_ice_toggles) !== JSON.stringify(base.rime_ice_toggles)) {
+        list.push('万象常用开关与语言模型设置');
+      }
+      if (JSON.stringify(config.fuzzy_pinyin) !== JSON.stringify(base.fuzzy_pinyin)) {
+        list.push('拼音模糊音设置');
+      }
+      if (JSON.stringify(config.wanxiang_advanced || {}) !== JSON.stringify(base.wanxiang_advanced || {})) {
+        list.push('万象快捷指令与高级模块');
+      }
+      if (JSON.stringify(config.custom_punct_rules || []) !== JSON.stringify(base.custom_punct_rules || [])) {
+        list.push('自定义标点符号映射');
+      }
+      if (JSON.stringify(config.custom_dicts || []) !== JSON.stringify(base.custom_dicts || [])) {
+        list.push('外部导入词库列表');
+      }
+    }
+    if (dictMountsDirty) {
+      list.push('万象官方词库挂载（wanxiang.dict.yaml）');
+    }
+    if (phrasesDirty) {
+      list.push('自定义快捷短语');
+    }
+    return list;
+  }, [config, dictMountsDirty, phrasesDirty]);
+
+  useEffect(() => {
+    pendingChangesRef.current = pendingChanges;
+  }, [pendingChanges]);
+
+  // 拦截窗口关闭事件：先冲刷任何尚未落盘的防抖外观修改，再按是否存在未部署修改决定是否弹 BIOS 确认框
+  useEffect(() => {
+    let unlisten: (() => void) | null = null;
+    getCurrentWindow()
+      .onCloseRequested(async (event) => {
+        if (allowCloseRef.current) return;
+        const pendingInstant = pendingInstantConfigRef.current;
+        if (pendingInstant) {
+          event.preventDefault();
+          if (instantTimerRef.current) {
+            window.clearTimeout(instantTimerRef.current);
+            instantTimerRef.current = null;
+          }
+          await flushInstantAppearanceNow(pendingInstant);
+          if (pendingChangesRef.current.length > 0) {
+            setShowCloseGuardModal(true);
+          } else {
+            allowCloseRef.current = true;
+            await getCurrentWindow().destroy();
+          }
+          return;
+        }
+        if (pendingChangesRef.current.length > 0) {
+          event.preventDefault();
+          setShowCloseGuardModal(true);
+        }
+      })
+      .then((fn) => {
+        unlisten = fn;
+      })
+      .catch(() => {});
+    return () => {
+      if (unlisten) unlisten();
+      if (instantTimerRef.current) window.clearTimeout(instantTimerRef.current);
+      if (instantToastTimerRef.current) window.clearTimeout(instantToastTimerRef.current);
+    };
+  }, []);
+
   // 加载环境与配置数据
   const loadInitialData = async () => {
     setLoading(true);
@@ -123,6 +269,10 @@ export function App() {
         userDir: envRes.rime_user_dir,
       });
       setConfig(cfgRes);
+      savedBaselineRef.current = JSON.parse(JSON.stringify(cfgRes));
+      setHasNonWeaselEdits(false);
+      setPhrasesDirty(false);
+      setDictMountsDirty(false);
 
       // 2.5 获取出厂默认皮肤配置（用于外观重置）
       try {
@@ -319,9 +469,9 @@ export function App() {
     loadInitialData();
   }, []);
 
-  // 保存补丁并按需重新部署
-  const handleSaveAndDeploy = async (autoDeploy: boolean) => {
-    if (!config || !env || saving || deploying) return;
+  // 保存补丁并按需重新部署（返回是否成功）
+  const handleSaveAndDeploy = async (autoDeploy: boolean): Promise<boolean> => {
+    if (!config || !env || saving || deploying) return false;
     if (autoDeploy) {
       setDeploying(true);
     } else {
@@ -329,9 +479,12 @@ export function App() {
     }
 
     try {
-      // 仅当停留在「外观与渲染」且未修改过其他页面（按键/词库/短语）时才只写 weasel.custom.yaml，
+      // 仅当停留在「外观与渲染」且未修改过其他页面（按键/词库/短语/page_size）时才只写 weasel.custom.yaml，
       // 避免跨页编辑后漏存其他页面的修改
-      const onlyWeasel = (activeTab === 'appearance' || activeTab === 'app_rules') && !hasNonWeaselEdits;
+      const onlyWeasel =
+        (activeTab === 'appearance' || activeTab === 'app_rules') &&
+        !hasNonWeaselEdits &&
+        pendingChanges.length === 0;
 
       // 联动保存自定义短语：只要短语有改动（包括删除最后一条变为空数组），一同持久化
       if (!onlyWeasel && phrasesDirty) {
@@ -355,7 +508,12 @@ export function App() {
         autoDeploy,
         onlyWeasel,
       });
-      if (!onlyWeasel && res.success) {
+      if (res.success && autoDeploy) {
+        savedBaselineRef.current = JSON.parse(JSON.stringify(config));
+        setHasNonWeaselEdits(false);
+        setPhrasesDirty(false);
+        setDictMountsDirty(false);
+      } else if (!onlyWeasel && res.success) {
         setHasNonWeaselEdits(false);
       }
       setLastDeployResult(res);
@@ -366,10 +524,64 @@ export function App() {
         userDir: env.rime_user_dir,
       });
       setSnapshots(snaps);
+      return res.success;
     } catch (err: any) {
       showToast(`保存失败: ${err}`, 'error');
+      return false;
     } finally {
       setSaving(false);
+      setDeploying(false);
+    }
+  };
+
+  useEffect(() => {
+    if (!showRestartMenu) return;
+    const onDocClick = (e: MouseEvent) => {
+      if (restartMenuRef.current && !restartMenuRef.current.contains(e.target as Node)) {
+        setShowRestartMenu(false);
+      }
+    };
+    document.addEventListener('mousedown', onDocClick);
+    return () => document.removeEventListener('mousedown', onDocClick);
+  }, [showRestartMenu]);
+
+  // 强制按当前配置重启小狼毫服务
+  const handleRestartRime = async () => {
+    if (restartingRime || deploying || !env?.weasel_installed) return;
+    setShowRestartMenu(false);
+    setRestartingRime(true);
+    try {
+      const res = await invoke<DeployResult>('restart_weasel_server');
+      showToast(res.message, res.success ? 'success' : 'error');
+    } catch (err: any) {
+      showToast(`重启失败: ${err}`, 'error');
+    } finally {
+      setRestartingRime(false);
+    }
+  };
+
+  // 恢复 Win11 万象出厂默认配置（自动先创建安全快照）
+  const handleResetDefaults = async () => {
+    if (!env || deploying || saving || restartingRime) return;
+    setShowRestartMenu(false);
+    if (
+      !confirm(
+        '确定将所有配置恢复为 Win11 万象出厂默认设置吗？\n\n• 恢复前会自动创建一份本地备份快照，可随时在「本地备份与恢复」中还原\n• 外观皮肤、锁定纯中文按键、万象开关与模糊音将重置为默认并重新部署'
+      )
+    ) {
+      return;
+    }
+    setDeploying(true);
+    try {
+      const res = await invoke<DeployResult>('reset_to_win11_defaults', {
+        userDir: env.rime_user_dir,
+      });
+      setLastDeployResult(res);
+      showToast(res.message, res.success ? 'success' : 'error');
+      await loadInitialData();
+    } catch (err: any) {
+      showToast(`恢复默认失败: ${err}`, 'error');
+    } finally {
       setDeploying(false);
     }
   };
@@ -464,56 +676,52 @@ export function App() {
     }
   };
 
-  // 用户自定义调色更新当前皮肤
+  // 用户自定义调色更新当前皮肤（即时生效）
   const handleSchemeChange = (updatedScheme: ColorSchemeItem) => {
-    setConfig((prev) => {
-      if (!prev) return prev;
-      const exists = prev.preset_schemes.some((s) => s.id === updatedScheme.id);
-      const newSchemes = exists
-        ? prev.preset_schemes.map((s) => (s.id === updatedScheme.id ? updatedScheme : s))
-        : [updatedScheme, ...prev.preset_schemes];
-      const isEditingDarkOnly =
-        exists &&
-        updatedScheme.id === prev.style.color_scheme_dark &&
-        updatedScheme.id !== prev.style.color_scheme;
-      const followLight =
-        !prev.style.color_scheme_dark ||
-        prev.style.color_scheme_dark === prev.style.color_scheme;
-      return {
-        ...prev,
-        preset_schemes: newSchemes,
-        style: isEditingDarkOnly
-          ? prev.style
-          : {
-              ...prev.style,
-              color_scheme: updatedScheme.id,
-              ...(followLight ? { color_scheme_dark: updatedScheme.id } : {}),
-            },
-      };
-    });
+    if (!config) return;
+    const exists = config.preset_schemes.some((s) => s.id === updatedScheme.id);
+    const newSchemes = exists
+      ? config.preset_schemes.map((s) => (s.id === updatedScheme.id ? updatedScheme : s))
+      : [updatedScheme, ...config.preset_schemes];
+    const isEditingDarkOnly =
+      exists &&
+      updatedScheme.id === config.style.color_scheme_dark &&
+      updatedScheme.id !== config.style.color_scheme;
+    const followLight =
+      !config.style.color_scheme_dark ||
+      config.style.color_scheme_dark === config.style.color_scheme;
+    const nextCfg: UnifiedFullConfig = {
+      ...config,
+      preset_schemes: newSchemes,
+      style: isEditingDarkOnly
+        ? config.style
+        : {
+            ...config.style,
+            color_scheme: updatedScheme.id,
+            ...(followLight ? { color_scheme_dark: updatedScheme.id } : {}),
+          },
+    };
+    setConfig(nextCfg);
+    scheduleInstantAppearanceApply(nextCfg);
   };
 
-  // 删除用户自定义安装的皮肤方案
+  // 删除用户自定义安装的皮肤方案（即时生效）
   const handleDeleteScheme = (schemeId: string) => {
-    setConfig((prev) => {
-      if (!prev) return prev;
-      const target = prev.preset_schemes.find((s) => s.id === schemeId);
-      const remaining = prev.preset_schemes.filter((s) => s.id !== schemeId);
-      const nextColorScheme =
-        prev.style.color_scheme === schemeId
-          ? (remaining[0]?.id || 'aqua')
-          : prev.style.color_scheme;
-      const nextDarkScheme =
-        prev.style.color_scheme_dark === schemeId ? '' : prev.style.color_scheme_dark;
-      if (target) {
-        showToast(`已移除自定义皮肤「${target.name}」，点击右上角保存或部署即可写入配置`, 'success');
-      }
-      return {
-        ...prev,
-        preset_schemes: remaining,
-        style: { ...prev.style, color_scheme: nextColorScheme, color_scheme_dark: nextDarkScheme },
-      };
-    });
+    if (!config) return;
+    const remaining = config.preset_schemes.filter((s) => s.id !== schemeId);
+    const nextColorScheme =
+      config.style.color_scheme === schemeId
+        ? (remaining[0]?.id || 'aqua')
+        : config.style.color_scheme;
+    const nextDarkScheme =
+      config.style.color_scheme_dark === schemeId ? '' : config.style.color_scheme_dark;
+    const nextCfg: UnifiedFullConfig = {
+      ...config,
+      preset_schemes: remaining,
+      style: { ...config.style, color_scheme: nextColorScheme, color_scheme_dark: nextDarkScheme },
+    };
+    setConfig(nextCfg);
+    scheduleInstantAppearanceApply(nextCfg);
   };
 
   const navGroups = [
@@ -640,15 +848,102 @@ export function App() {
             )}
           </button>
 
-          <button
-            type="button"
-            className="win11-btn"
-            onClick={() => handleSaveAndDeploy(false)}
-            disabled={saving || deploying || !config}
-          >
-            <Save size={14} />
-            <span>仅保存补丁</span>
-          </button>
+          {/* 重启 Rime 组合下拉按钮（主按钮：强杀重启；下拉菜单：重启 / 恢复默认） */}
+          <div ref={restartMenuRef} style={{ position: 'relative', display: 'inline-flex', alignItems: 'center' }}>
+            <button
+              type="button"
+              className="win11-btn"
+              onClick={handleRestartRime}
+              disabled={restartingRime || deploying || !env?.weasel_installed}
+              title="按当前磁盘配置强制重启小狼毫（WeaselServer.exe）"
+              style={{ borderTopRightRadius: 0, borderBottomRightRadius: 0, borderRight: 'none' }}
+            >
+              <Power size={13} className={restartingRime ? 'spin' : ''} />
+              <span>{restartingRime ? '重启中...' : '重启 Rime'}</span>
+            </button>
+            <button
+              type="button"
+              className="win11-btn"
+              onClick={() => setShowRestartMenu((v) => !v)}
+              disabled={restartingRime || deploying}
+              title="更多操作（重启 / 恢复默认值）"
+              style={{
+                borderTopLeftRadius: 0,
+                borderBottomLeftRadius: 0,
+                padding: '0 7px',
+              }}
+            >
+              <ChevronDown size={13} />
+            </button>
+
+            {showRestartMenu && (
+              <div
+                className="glass-panel"
+                style={{
+                  position: 'absolute',
+                  top: 'calc(100% + 5px)',
+                  right: 0,
+                  minWidth: '176px',
+                  padding: '5px',
+                  borderRadius: '8px',
+                  backgroundColor: 'var(--bg-elevated)',
+                  border: '1px solid var(--border)',
+                  boxShadow: '0 10px 28px rgba(0, 0, 0, 0.35)',
+                  zIndex: 1000,
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: '2px',
+                }}
+              >
+                <button
+                  type="button"
+                  onClick={handleRestartRime}
+                  disabled={!env?.weasel_installed}
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '8px',
+                    width: '100%',
+                    padding: '7px 10px',
+                    borderRadius: '5px',
+                    border: 'none',
+                    background: 'transparent',
+                    color: 'var(--text-main)',
+                    fontSize: '12.5px',
+                    cursor: 'pointer',
+                    textAlign: 'left',
+                  }}
+                >
+                  <Power size={13} color="var(--accent)" />
+                  <span>按当前配置重启 Rime</span>
+                </button>
+                <div style={{ height: '1px', backgroundColor: 'var(--border)', margin: '3px 6px' }} />
+                <button
+                  type="button"
+                  onClick={handleResetDefaults}
+                  disabled={!env}
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '8px',
+                    width: '100%',
+                    padding: '7px 10px',
+                    borderRadius: '5px',
+                    border: 'none',
+                    background: 'transparent',
+                    color: 'var(--accent-rose)',
+                    fontSize: '12.5px',
+                    fontWeight: 600,
+                    cursor: 'pointer',
+                    textAlign: 'left',
+                  }}
+                >
+                  <RotateCcw size={13} />
+                  <span>恢复默认配置</span>
+                </button>
+              </div>
+            )}
+          </div>
 
           <button
             type="button"
@@ -753,10 +1048,14 @@ export function App() {
                   toggles={config.rime_ice_toggles}
                   activeSchemaId={env?.active_schema_id}
                   onChange={(newStyle) => {
-                    if (config && newStyle.page_size !== config.style.page_size) {
+                    const pageSizeChanged = newStyle.page_size !== config.style.page_size;
+                    const nextCfg: UnifiedFullConfig = { ...config, style: newStyle };
+                    setConfig(nextCfg);
+                    if (pageSizeChanged) {
                       setHasNonWeaselEdits(true);
+                    } else {
+                      scheduleInstantAppearanceApply(nextCfg);
                     }
-                    setConfig((prev) => (prev ? { ...prev, style: newStyle } : prev));
                   }}
                   onSchemeChange={handleSchemeChange}
                   onSchemeDelete={handleDeleteScheme}
@@ -775,6 +1074,7 @@ export function App() {
                   onTogglesChange={(newToggles) => { setHasNonWeaselEdits(true); setConfig({ ...config, rime_ice_toggles: newToggles }); }}
                   onWanxiangAdvancedChange={(newWxAdv) => { setHasNonWeaselEdits(true); setConfig({ ...config, wanxiang_advanced: newWxAdv }); }}
                   onCustomDictsChange={(newDicts) => { setHasNonWeaselEdits(true); setConfig({ ...config, custom_dicts: newDicts }); }}
+                  onDictMountsChanged={() => setDictMountsDirty(true)}
                   onGrammarDownloadedAndEnable={async (nextToggles) => {
                     if (!env || !config) return;
                     const updatedConfig = { ...config, rime_ice_toggles: nextToggles };
@@ -954,6 +1254,142 @@ export function App() {
               </span>
             </p>
           </div>
+        </div>
+      )}
+
+      {/* BIOS 风格未保存修改关闭拦截弹窗 */}
+      {showCloseGuardModal && (
+        <div
+          style={{
+            position: 'fixed',
+            inset: 0,
+            backgroundColor: 'rgba(15, 23, 42, 0.65)',
+            backdropFilter: 'blur(4px)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            zIndex: 9997,
+          }}
+        >
+          <div
+            className="glass-panel"
+            style={{
+              width: '460px',
+              maxWidth: '92vw',
+              backgroundColor: 'var(--bg-elevated)',
+              border: '1px solid var(--border-accent)',
+              borderRadius: '10px',
+              padding: '22px 24px',
+              boxShadow: '0 20px 50px rgba(0,0,0,0.45)',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '14px',
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+              <AlertCircle size={20} color="var(--accent)" />
+              <div style={{ fontSize: '15.5px', fontWeight: 700, color: 'var(--text-main)' }}>
+                存在尚未保存并重新部署的修改
+              </div>
+            </div>
+            <div style={{ fontSize: '12.5px', color: 'var(--text-muted)', lineHeight: 1.5 }}>
+              以下内容已修改但尚未部署到小狼毫，直接退出将不会生效：
+            </div>
+            <div
+              style={{
+                maxHeight: '180px',
+                overflowY: 'auto',
+                padding: '10px 14px',
+                borderRadius: '6px',
+                backgroundColor: 'var(--bg-tertiary)',
+                border: '1px solid var(--border)',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: '6px',
+                fontSize: '12.5px',
+                color: 'var(--text-main)',
+              }}
+            >
+              {pendingChanges.map((item) => (
+                <div key={item} style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                  <span style={{ color: 'var(--accent)', fontWeight: 700 }}>•</span>
+                  <span>{item}</span>
+                </div>
+              ))}
+            </div>
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px', marginTop: '4px' }}>
+              <button
+                type="button"
+                className="win11-btn"
+                onClick={() => setShowCloseGuardModal(false)}
+              >
+                继续编辑
+              </button>
+              <button
+                type="button"
+                className="win11-btn"
+                style={{ color: 'var(--accent-rose)', borderColor: 'var(--accent-rose)' }}
+                onClick={async () => {
+                  allowCloseRef.current = true;
+                  setShowCloseGuardModal(false);
+                  await getCurrentWindow().destroy();
+                }}
+              >
+                放弃修改
+              </button>
+              <button
+                type="button"
+                className="btn-primary"
+                disabled={deploying}
+                onClick={async () => {
+                  setShowCloseGuardModal(false);
+                  const ok = await handleSaveAndDeploy(true);
+                  if (ok) {
+                    allowCloseRef.current = true;
+                    await getCurrentWindow().destroy();
+                  }
+                }}
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '6px',
+                  height: '32px',
+                  padding: '0 14px',
+                  fontSize: '12.5px',
+                  cursor: deploying ? 'not-allowed' : 'pointer',
+                }}
+              >
+                <RefreshCw size={13} className={deploying ? 'spin' : ''} />
+                <span>保存并重新部署</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* 外观即时生效右下角 1.5 秒轻量提示框 */}
+      {instantToast && !toastMessage && (
+        <div
+          style={{
+            position: 'fixed',
+            bottom: '34px',
+            right: '20px',
+            padding: '8px 14px',
+            borderRadius: '8px',
+            backgroundColor: '#047857',
+            color: '#ffffff',
+            boxShadow: '0 6px 20px rgba(0,0,0,0.32)',
+            display: 'flex',
+            alignItems: 'center',
+            gap: '7px',
+            fontSize: '12.5px',
+            fontWeight: 600,
+            zIndex: 9999,
+            pointerEvents: 'none',
+          }}
+        >
+          <CheckCircle2 size={15} />
+          <span>{instantToast}</span>
         </div>
       )}
 

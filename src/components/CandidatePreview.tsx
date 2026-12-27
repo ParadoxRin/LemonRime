@@ -107,26 +107,30 @@ export const CandidatePreview: React.FC<CandidatePreviewProps> = ({
   }));
   const activeHilitedIdx = hilitedIdx < candidates.length ? hilitedIdx : 0;
 
+  // 高分屏 DPI 物理像素取整修正，减少 125% / 150% / 175% 缩放下与 DirectWrite 的亚像素偏差
+  const dpr = typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1;
+  const snapPx = (v: number) => Math.round(v * dpr) / dpr;
+
   // 严格按小狼毫 Weasel HorizontalLayout / VerticalLayout 几何公式计算
-  const borderWidth = styleConfig.border_width ?? 1;
-  const cornerRadius = styleConfig.corner_radius ?? 8;
-  const hilitedRadius = styleConfig.hilited_corner_radius ?? Math.max(0, cornerRadius - 4);
+  const borderWidth = snapPx(styleConfig.border_width ?? 1);
+  const cornerRadius = snapPx(styleConfig.corner_radius ?? 8);
+  const hilitedRadius = snapPx(styleConfig.hilited_corner_radius ?? Math.max(0, cornerRadius - 4));
   const marginX = styleConfig.margin_x ?? 14;
   const marginY = styleConfig.margin_y ?? 8;
   const candSpacing = styleConfig.candidate_spacing ?? 22;
-  const preeditSpacing = styleConfig.spacing ?? 6;
-  const hiliteSpacing = styleConfig.hilite_spacing ?? 4;
+  const preeditSpacing = snapPx(styleConfig.spacing ?? 6);
+  const hiliteSpacing = snapPx(styleConfig.hilite_spacing ?? 4);
 
   const hilitePad = styleConfig.hilite_padding ?? 4;
-  const hilitePadX = styleConfig.hilite_padding_x ?? hilitePad;
-  const hilitePadY = styleConfig.hilite_padding_y ?? hilitePad;
+  const hilitePadX = snapPx(styleConfig.hilite_padding_x ?? hilitePad);
+  const hilitePadY = snapPx(styleConfig.hilite_padding_y ?? hilitePad);
 
   // 外框到高亮胶囊边缘的真实同心间隙（不重复叠加 padding）
-  const outerGapX = Math.max(0, marginX - hilitePadX);
-  const outerGapY = Math.max(0, marginY - hilitePadY);
+  const outerGapX = snapPx(Math.max(0, marginX - hilitePadX));
+  const outerGapY = snapPx(Math.max(0, marginY - hilitePadY));
   // 相邻两个候选胶囊之间的真实槽距
-  const slotGapX = Math.max(0, candSpacing - 2 * hilitePadX);
-  const slotGapY = Math.max(0, candSpacing - 2 * hilitePadY);
+  const slotGapX = snapPx(Math.max(0, candSpacing - 2 * hilitePadX));
+  const slotGapY = snapPx(Math.max(0, candSpacing - 2 * hilitePadY));
 
   const fontPoint = styleConfig.font_point ?? 11;
   const labelPoint = styleConfig.label_font_point ?? Math.max(9, fontPoint - 1);
@@ -174,7 +178,7 @@ export const CandidatePreview: React.FC<CandidatePreviewProps> = ({
       : 'vertical-rl'
     : 'horizontal-tb';
 
-  const mainFont = styleConfig.font_face || 'Microsoft YaHei UI, Segoe UI Variable Text, Segoe UI Symbol, sans-serif';
+  const mainFont = styleConfig.font_face || 'Microsoft YaHei UI, Segoe UI Emoji, Segoe UI Variable Text, Segoe UI Symbol, sans-serif';
   const labelFont = styleConfig.label_font_face || mainFont;
   const commentFont = styleConfig.comment_font_face || mainFont;
   const hoverMode = styleConfig.hover_type || 'semi_hilite';

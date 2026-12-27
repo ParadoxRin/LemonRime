@@ -260,12 +260,18 @@ export const AppearanceView: React.FC<AppearanceViewProps> = ({
       .split(',')
       .map((s) => s.trim())
       .filter(Boolean);
-    const fallbacks =
+    const rawFallbacks =
       parts.length > 1
         ? parts.slice(1).filter((f) => f.toLowerCase() !== fontName.toLowerCase())
-        : ['Segoe UI Variable Text', 'Segoe UI Symbol'].filter(
+        : ['Segoe UI Emoji', 'Segoe UI Variable Text', 'Segoe UI Symbol'].filter(
             (f) => f.toLowerCase() !== fontName.toLowerCase()
           );
+    // 确保 Segoe UI Emoji 始终位于 Segoe UI Variable Text / Segoe UI Symbol 之前，防止 DirectWrite 渲染成黑白线框 Emoji
+    const withoutEmoji = rawFallbacks.filter((f) => f.toLowerCase() !== 'segoe ui emoji');
+    const fallbacks =
+      fontName.toLowerCase() === 'segoe ui emoji'
+        ? withoutEmoji
+        : ['Segoe UI Emoji', ...withoutEmoji];
     updateStyle({ font_face: [fontName, ...fallbacks].join(', ') });
   };
 

@@ -6409,6 +6409,166 @@ fn load_wanxiang_advanced_config(user_dir: &str) -> WanxiangAdvancedConfig {
     adv
 }
 
+/// 将 weasel.custom.yaml 中的 patch 直接合并写入 build/weasel.yaml，实现外观 0.4 秒极速生效（跳过 WeaselDeployer）
+/// 返回 Ok(true) 表示已成功热更新 build/weasel.yaml；Ok(false) 表示 build/weasel.yaml 尚不存在（需走完整部署）
+pub fn apply_weasel_patch_to_build(user_dir: &str) -> Result<bool, String> {
+    let u_path = Path::new(user_dir);
+    let custom_path = u_path.join("weasel.custom.yaml");
+    let build_path = u_path.join("build").join("weasel.yaml");
+    if !custom_path.exists() || !build_path.exists() {
+        return Ok(false);
+    }
+
+    let custom_raw = fs::read_to_string(&custom_path)
+        .map_err(|e| format!("读取 weasel.custom.yaml 失败: {}", e))?;
+    let custom_val: serde_yaml::Value = serde_yaml::from_str(&custom_raw)
+        .map_err(|e| format!("解析 weasel.custom.yaml 失败: {}", e))?;
+    let Some(patch_map) = custom_val.get("patch").and_then(|p| p.as_mapping()) else {
+        return Ok(false);
+    };
+
+    let build_raw = fs::read_to_string(&build_path)
+        .map_err(|e| format!("读取 build/weasel.yaml 失败: {}", e))?;
+    let mut build_val: serde_yaml::Value = serde_yaml::from_str(&build_raw)
+        .map_err(|e| format!("解析 build/weasel.yaml 失败: {}", e))?;
+    if !build_val.is_mapping() {
+        return Ok(false);
+    }
+
+    fn set_nested_path(root: &mut serde_yaml::Value, segments: &[&str], value: serde_yaml::Value) {
+        if segments.is_empty() {
+            return;
+        }
+        if !root.is_mapping() {
+            *root = serde_yaml::Value::Mapping(serde_yaml::Mapping::new());
+        }
+        let map = root.as_mapping_mut().unwrap();
+        let key = serde_yaml::Value::String(segments[0].to_string());
+        if segments.len() == 1 {
+            map.insert(key, value);
+        } else {
+            let child = map
+                .entry(key)
+                .or_insert_with(|| serde_yaml::Value::Mapping(serde_yaml::Mapping::new()));
+            set_nested_path(child, &segments[1..], value);
+        }
+    }
+
+    let mut present_keys: std::collections::HashSet<String> = std::collections::HashSet::new();
+    for (k, v) in patch_map {
+        let Some(key_str) = k.as_str() else { continue };
+        present_keys.insert(key_str.to_string());
+        let segments: Vec<&str> = key_str.split('/').filter(|s| !s.is_empty()).collect();
+        if !segments.is_empty() {
+            set_nested_path(&mut build_val, &segments, v.clone());
+        }
+    }
+
+    // 若用户清空了某些可选外观字段（weasel.custom.yaml 中不再包含该键），同步从 build/weasel.yaml 移除旧值
+    let optional_style_keys: &[(&str, &[&str])] = &[
+        ("style/color_scheme_dark", &["style", "color_scheme_dark"]),
+        ("style/label_font_face", &["style", "label_font_face"]),
+        ("style/comment_font_face", &["style", "comment_font_face"]),
+        ("style/layout/hilite_padding_x", &["style", "layout", "hilite_padding_x"]),
+        ("style/layout/hilite_padding_y", &["style", "layout", "hilite_padding_y"]),
+        ("style/layout/min_width", &["style", "layout", "min_width"]),
+        ("style/layout/max_width", &["style", "layout", "max_width"]),
+        ("style/layout/min_height", &["style", "layout", "min_height"]),
+        ("style/layout/max_height", &["style", "layout", "max_height"]),
+        ("style/layout/linespacing", &["style", "layout", "linespacing"]),
+        ("style/layout/baseline", &["style", "layout", "baseline"]),
+    ];
+    for (flat_key, path) in optional_style_keys {
+        if !present_keys.contains(*flat_key) {
+            if path.len() == 2 {
+                if let Some(m) = build_val.get_mut(path[0]).and_then(|v| v.as_mapping_mut()) {
+                    m.remove(&serde_yaml::Value::String(path[1].to_string()));
+                }
+            } else if path.len() == 3 {
+                if let Some(m) = build_val
+                    .get_mut(path[0])
+                    .and_then(|v| v.get_mut(path[1]))
+                    .and_then(|v| v.as_mapping_mut())
+                {
+                    m.remove(&serde_yaml::Value::String(path[2].to_string()));
+                }
+            }
+        }
+    }
+
+    // 同步刷新 __build_info.timestamps.weasel.custom，避免小狼毫误判过期
+    if let Ok(dur) = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH) {
+        set_nested_path(
+            &mut build_val,
+            &["__build_info", "timestamps", "weasel.custom"],
+            serde_yaml::Value::Number(serde_yaml::Number::from(dur.as_secs())),
+        );
+    }
+
+    let rendered = serde_yaml::to_string(&build_val)
+        .map_err(|e| format!("序列化 build/weasel.yaml 失败: {}", e))?;
+    fs::write(&build_path, rendered)
+        .map_err(|e| format!("写入 build/weasel.yaml 失败: {}", e))?;
+    Ok(true)
+}
+
+/// 修正 font_face / comment_font_face 中的 Emoji 回退顺序：
+/// Windows 的 `Segoe UI Symbol` 包含 1500+ 个经典 Emoji 的黑白线框字形，
+/// `Segoe UI Variable Text` 也包含 U+200D (ZWJ) / U+20E3 / ♥ 等字符。
+/// 当列表里显式包含 `Segoe UI Symbol`（或把 `Segoe UI Emoji` 排在 `Segoe UI Variable Text` 之后）时，
+/// 将 `Segoe UI Emoji` 提升到两者之前（同时保持用户第 0 位主字体不变），防止候选栏 Emoji 退化为黑白轮廓。
+pub fn normalize_emoji_font_fallback(face: &str) -> String {
+    let trimmed = face.trim();
+    if trimmed.is_empty() {
+        return String::new();
+    }
+    let mut parts: Vec<String> = trimmed
+        .split(',')
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty())
+        .collect();
+    if parts.is_empty() {
+        return String::new();
+    }
+
+    let is_plain_emoji = |s: &str| s.eq_ignore_ascii_case("segoe ui emoji");
+    let base_name = |s: &str| s.split(':').next().unwrap_or(s).trim().to_ascii_lowercase();
+
+    let symbol_pos = parts.iter().position(|p| base_name(p) == "segoe ui symbol");
+    let var_pos = parts
+        .iter()
+        .enumerate()
+        .skip(1)
+        .find(|(_, p)| base_name(p) == "segoe ui variable text")
+        .map(|(i, _)| i);
+    let plain_emoji_pos = parts.iter().position(|p| is_plain_emoji(p));
+
+    let needs_fix = match (symbol_pos, plain_emoji_pos, var_pos) {
+        (Some(_), None, _) => true,
+        (Some(sym), Some(emo), Some(var)) => emo > sym || emo > var,
+        (Some(sym), Some(emo), None) => emo > sym,
+        (None, Some(emo), Some(var)) => emo > var,
+        _ => false,
+    };
+    if !needs_fix || is_plain_emoji(&parts[0]) {
+        return trimmed.to_string();
+    }
+
+    parts.retain(|p| !is_plain_emoji(p));
+    let insert_at = parts
+        .iter()
+        .enumerate()
+        .skip(1)
+        .find(|(_, p)| {
+            let b = base_name(p);
+            b == "segoe ui variable text" || b == "segoe ui symbol"
+        })
+        .map(|(i, _)| i)
+        .unwrap_or(1.min(parts.len()));
+    parts.insert(insert_at, "Segoe UI Emoji".to_string());
+    parts.join(", ")
+}
+
 /// 仅保存 weasel.custom.yaml（外观、暗色皮肤、字体、布局与 app_options），
 /// 不触碰 default.custom.yaml 或任何方案的 *.custom.yaml（避免改皮肤时意外覆盖万象等方案的开关/注音状态）
 pub fn save_weasel_config(user_dir: &str, config: &UnifiedFullConfig) -> Result<(), String> {
@@ -6579,11 +6739,13 @@ pub fn save_weasel_config(user_dir: &str, config: &UnifiedFullConfig) -> Result<
     if let Some(dark) = effective_dark {
         weasel_yaml.push_str(&format!("  \"style/color_scheme_dark\": \"{}\"\n", yaml_escape_str(dark)));
     }
-    weasel_yaml.push_str(&format!("  \"style/font_face\": \"{}\"\n", yaml_escape_str(&config.style.font_face)));
+    let normalized_font_face = normalize_emoji_font_fallback(&config.style.font_face);
+    weasel_yaml.push_str(&format!("  \"style/font_face\": \"{}\"\n", yaml_escape_str(&normalized_font_face)));
     weasel_yaml.push_str(&format!("  \"style/font_point\": {}\n", config.style.font_point));
     if let Some(cf) = &config.style.comment_font_face {
         if !cf.trim().is_empty() {
-            weasel_yaml.push_str(&format!("  \"style/comment_font_face\": \"{}\"\n", yaml_escape_str(cf.trim())));
+            let normalized_comment_font = normalize_emoji_font_fallback(cf);
+            weasel_yaml.push_str(&format!("  \"style/comment_font_face\": \"{}\"\n", yaml_escape_str(&normalized_comment_font)));
         }
     }
     if let Some(cp) = config.style.comment_font_point {
@@ -7750,6 +7912,14 @@ pub fn save_unified_config(user_dir: &str, config: UnifiedFullConfig) -> Result<
             wx_yaml.push_str(stats_filter_block);
             wx_yaml.push_str(&custom_lua_yaml_block);
             wx_yaml.push_str(&shi_emoji_schema_block);
+            // Emoji 候选顺延至第 3 位（确保前两位优先留给正文/整句候选）
+            if config.rime_ice_toggles.emoji {
+                const EMOJI_POS3_LUA: &str = include_str!("../../extras/win11-wanxiang/lua/wanxiang/emoji_pos3.lua");
+                let lua_wx_dir = u_path.join("lua").join("wanxiang");
+                let _ = fs::create_dir_all(&lua_wx_dir);
+                let _ = fs::write(lua_wx_dir.join("emoji_pos3.lua"), EMOJI_POS3_LUA);
+                wx_yaml.push_str("  \"engine/filters/@before last\": \"lua_filter@*wanxiang.emoji_pos3\"\n");
+            }
             append_sorting_and_pin_patch(&mut wx_yaml, &config.rime_ice_toggles, false, false);
 
             // 万象拼音外挂自定义词库挂载 (translator/packs，已自动转换为带声调格式)

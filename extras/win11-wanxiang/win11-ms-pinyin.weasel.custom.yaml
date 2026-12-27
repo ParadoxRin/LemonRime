@@ -8,10 +8,10 @@ patch:
   "style/color_scheme": "win11_ms_pinyin_light"
   "style/color_scheme_dark": "win11_ms_pinyin_dark"
 
-  # 字体与渲染（Win11 微软拼音同款尺寸 + DirectWrite 灰度抗锯齿，深色底无彩边）
-  "style/font_face": "Microsoft YaHei UI, Segoe UI Variable Text, Segoe UI Symbol, HarmonyOS Sans SC, Segoe UI Emoji"
+  # 字体与渲染（Win11 微软拼音同款尺寸 + DirectWrite 灰度抗锯齿；Segoe UI Emoji 必须排在 Segoe UI Variable Text / Segoe UI Symbol 之前以免 Emoji 退化为黑白轮廓）
+  "style/font_face": "Microsoft YaHei UI, Segoe UI Emoji, Segoe UI Variable Text, HarmonyOS Sans SC, Segoe UI Symbol"
   "style/label_font_face": "Segoe UI Variable Text, Microsoft YaHei UI"
-  "style/comment_font_face": "Microsoft YaHei UI, Segoe UI Variable Text"
+  "style/comment_font_face": "Microsoft YaHei UI, Segoe UI Emoji, Segoe UI Variable Text, Segoe UI Symbol"
   "style/font_point": 11
   "style/label_font_point": 10
   "style/comment_font_point": 10

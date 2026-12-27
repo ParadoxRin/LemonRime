@@ -5,11 +5,33 @@ param(
 
 $ErrorActionPreference = 'SilentlyContinue'
 
-# 1. Stop all running Weasel & WeaselTune processes
+# 1. Gracefully quit WeaselServer first, then stop remaining processes
+$weaselDirs = @(
+  'C:\Program Files\Rime\weasel-0.18.0',
+  'C:\Program Files (x86)\Rime\weasel-0.18.0'
+)
+foreach ($wd in $weaselDirs) {
+  $srv = Join-Path $wd 'WeaselServer.exe'
+  if (Test-Path $srv) {
+    Start-Process -FilePath $srv -ArgumentList '/q' -WindowStyle Hidden -Wait
+  }
+}
 Get-Process WeaselTune, WeaselServer, WeaselDeployer -ErrorAction SilentlyContinue | Stop-Process -Force
-Start-Sleep -Milliseconds 400
+Start-Sleep -Milliseconds 350
 
-# 2. Run Weasel official silent uninstaller
+# 2. Restore Windows TSF IME profile icon to weasel.dll before uninstalling
+$tipRoot = 'HKLM:\SOFTWARE\Microsoft\CTF\TIP\{A3F4CDED-B1E9-41EE-9CA6-7B4D0DE6CB0A}\LanguageProfile'
+if (Test-Path $tipRoot) {
+  Get-ChildItem $tipRoot -Recurse -ErrorAction SilentlyContinue | ForEach-Object {
+    $props = Get-ItemProperty $_.PSPath -ErrorAction SilentlyContinue
+    if ($props.IconFile -and ($props.IconFile -like '*rime-app.ico')) {
+      Set-ItemProperty -Path $_.PSPath -Name 'IconFile' -Value 'C:\WINDOWS\system32\weasel.dll' -ErrorAction SilentlyContinue
+      Set-ItemProperty -Path $_.PSPath -Name 'IconIndex' -Value 0 -ErrorAction SilentlyContinue
+    }
+  }
+}
+
+# 3. Run Weasel official silent uninstaller
 $uninstCandidates = @(
   'C:\Program Files\Rime\weasel-0.18.0\uninstall.exe',
   'C:\Program Files (x86)\Rime\weasel-0.18.0\uninstall.exe'
@@ -33,7 +55,7 @@ if ((Test-Path $pfRime) -and ((Get-ChildItem $pfRime -Force | Measure-Object).Co
   Remove-Item $pfRime -Force
 }
 
-# 3. Optionally remove %APPDATA%\Rime (dictionaries, language model, skins, icons, configs)
+# 4. Optionally remove %APPDATA%\Rime (dictionaries, language model, skins, icons, configs)
 if ($RemoveUserData) {
   $rimeUserDir = Join-Path $env:APPDATA 'Rime'
   if (Test-Path $rimeUserDir) {

@@ -1,4 +1,4 @@
-# Post-install deployment helper for Weasel 0.18 + Wanxiang Win11 Edition
+﻿# Post-install deployment helper for Weasel 0.18 + Wanxiang Win11 Edition
 # Note: Only performs deployment and exits immediately. WeaselServer.exe is launched
 # separately by Inno Setup with `nowait runasoriginaluser` to avoid blocking Setup.
 $ErrorActionPreference = 'SilentlyContinue'
@@ -17,13 +17,21 @@ if (-not $weaselDir) {
 if (-not $weaselDir) { exit 0 }
 
 $deployerExe = Join-Path $weaselDir 'WeaselDeployer.exe'
+$serverExe = Join-Path $weaselDir 'WeaselServer.exe'
 
-# Force-stop any running WeaselServer/WeaselDeployer without blocking
-Get-Process WeaselServer, WeaselDeployer -ErrorAction SilentlyContinue | Stop-Process -Force
-Start-Sleep -Milliseconds 300
+# 1. Gracefully quit WeaselServer using official /q switch with 3s timeout (avoids hanging during elevated Setup)
+if (Test-Path $serverExe) {
+  $qProc = Start-Process -FilePath $serverExe -ArgumentList '/q' -WorkingDirectory $weaselDir -WindowStyle Hidden -PassThru
+  if ($qProc) {
+    if (-not $qProc.WaitForExit(3000)) {
+      try { $qProc.Kill() } catch {}
+    }
+  }
+  Start-Sleep -Milliseconds 250
+}
 
-# Override Windows TSF IME profile icon (weasel.dll -> transparent 3D Lemon rime-app.ico)
-$lemonIco = 'C:\Program Files\WeaselTune\rime-app.ico'
+# 2. Override Windows TSF IME profile icon using actual install dir ($PSScriptRoot)
+$lemonIco = Join-Path $PSScriptRoot 'rime-app.ico'
 if (Test-Path $lemonIco) {
   $tipRoot = 'HKLM:\SOFTWARE\Microsoft\CTF\TIP\{A3F4CDED-B1E9-41EE-9CA6-7B4D0DE6CB0A}\LanguageProfile'
   if (Test-Path $tipRoot) {
@@ -37,7 +45,61 @@ if (Test-Path $lemonIco) {
   }
 }
 
-# Remove legacy default schema build artifacts if present
+# 3. Fresh-install safety check: if Windows has NO English (ENG / en-*) keyboard installed,
+#    do NOT trap the user in Force Chinese Mode — switch default Shift/Caps back to normal toggling.
+$hasEng = $false
+try {
+  $langs = Get-WinUserLanguageList
+  foreach ($l in $langs) {
+    if ($l.LanguageTag -match '^en(-|$)') { $hasEng = $true; break }
+    foreach ($tip in $l.InputMethodTips) {
+      if ($tip -match '^0409:|^0809:|^0C09:|^1009:') { $hasEng = $true; break }
+    }
+  }
+} catch {}
+
+if (-not $hasEng) {
+  $defCustom = Join-Path $env:APPDATA 'Rime\default.custom.yaml'
+  if (Test-Path $defCustom) {
+    $rawDef = [System.IO.File]::ReadAllText($defCustom, [System.Text.Encoding]::UTF8)
+    if ($rawDef -match '彻底禁用 Rime 内部中英切换') {
+      $rawDef = $rawDef -replace 'Caps_Lock:\s*noop', 'Caps_Lock: clear'
+      $rawDef = $rawDef -replace 'Shift_L:\s*noop', 'Shift_L: inline_ascii'
+      $rawDef = $rawDef -replace 'Shift_R:\s*noop', 'Shift_R: commit_code'
+      $rawDef = $rawDef -replace '彻底禁用 Rime 内部中英切换，统一由系统 Rime/ENG 切换', '未检测到系统 ENG 键盘，已自动启用 Shift 切换英文'
+      [System.IO.File]::WriteAllText($defCustom, $rawDef, (New-Object System.Text.UTF8Encoding($false)))
+    }
+  }
+  $wxCustom = Join-Path $env:APPDATA 'Rime\wanxiang.custom.yaml'
+  if (Test-Path $wxCustom) {
+    $rawWx = [System.IO.File]::ReadAllText($wxCustom, [System.Text.Encoding]::UTF8)
+    if ($rawWx -match '"switches/@0/reset":\s*0') {
+      $rawWx = $rawWx -replace '(?m)^\s*"switches/@0/reset":\s*0\r?\n', ''
+      [System.IO.File]::WriteAllText($wxCustom, $rawWx, (New-Object System.Text.UTF8Encoding($false)))
+    }
+  }
+}
+
+# 3.5. Upgrade self-heal: fix legacy weasel.custom.yaml font fallback where Segoe UI Symbol
+#      preceded Segoe UI Emoji (which caused monochrome outline emojis in the candidate bar)
+$weaselCustom = Join-Path $env:APPDATA 'Rime\weasel.custom.yaml'
+if (Test-Path $weaselCustom) {
+  $rawWeasel = [System.IO.File]::ReadAllText($weaselCustom, [System.Text.Encoding]::UTF8)
+  $updatedWeasel = $rawWeasel
+  $updatedWeasel = $updatedWeasel.Replace(
+    'Segoe UI Variable Text, Segoe UI Symbol, HarmonyOS Sans SC, Segoe UI Emoji',
+    'Segoe UI Emoji, Segoe UI Variable Text, HarmonyOS Sans SC, Segoe UI Symbol'
+  )
+  $updatedWeasel = $updatedWeasel.Replace(
+    '"style/comment_font_face": "Microsoft YaHei UI, Segoe UI Variable Text"',
+    '"style/comment_font_face": "Microsoft YaHei UI, Segoe UI Emoji, Segoe UI Variable Text, Segoe UI Symbol"'
+  )
+  if ($updatedWeasel -ne $rawWeasel) {
+    [System.IO.File]::WriteAllText($weaselCustom, $updatedWeasel, (New-Object System.Text.UTF8Encoding($false)))
+  }
+}
+
+# 4. Remove legacy default schema build artifacts if present
 $buildDir = Join-Path $env:APPDATA 'Rime\build'
 if (Test-Path $buildDir) {
   Get-ChildItem $buildDir -File | Where-Object {
@@ -45,7 +107,7 @@ if (Test-Path $buildDir) {
   } | Remove-Item -Force
 }
 
-# Run full Rime deployment and wait for completion
+# 5. Run full Rime deployment and wait for completion
 if (Test-Path $deployerExe) {
   Start-Process -FilePath $deployerExe -ArgumentList '/deploy' -WindowStyle Hidden -Wait
 }

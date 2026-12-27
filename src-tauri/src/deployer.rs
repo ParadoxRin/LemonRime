@@ -1,8 +1,11 @@
 use serde::{Deserialize, Serialize};
 use std::process::Command;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Mutex;
 use std::time::{Duration, Instant};
 use crate::detector::detect_weasel_paths;
+
+static FAST_RELOAD_LOCK: Mutex<()> = Mutex::new(());
 
 #[derive(Serialize, Deserialize, Clone, Debug)]
 pub struct DeployResult {
@@ -113,14 +116,6 @@ pub fn run_weasel_command(
     };
 
     if exit_status.success() {
-        // 小狼毫重新部署后，WeaselServer 会继续保留已打开应用在部署前创建的 IME 会话，
-        // 导致 app_options 中的 ascii_mode（默认英文）对已打开的窗口不生效。
-        // 这里按小狼毫官方 stop_service / start_service 规范静默重启 WeaselServer.exe，使全部特定应用规则立即生效。
-        if arg == "/deploy" {
-            stop_weasel_server();
-            start_weasel_server();
-        }
-
         DeployResult {
             success: true,
             message: success_msg.to_string(),
@@ -155,12 +150,9 @@ fn find_weasel_server_exe() -> Option<std::path::PathBuf> {
     }
 }
 
-/// 静默停止 WeaselServer.exe，释放 lunar.db / *.gram 等内存映射文件句柄（避免 Windows os error 1224）
-pub fn stop_weasel_server() -> bool {
-    let Some(server_exe) = find_weasel_server_exe() else {
-        return false;
-    };
-    let mut quit_cmd = Command::new(&server_exe);
+/// 带超时保护的 `WeaselServer.exe /q` 优雅退出，避免跨权限或 IPC 卡死时永久阻塞线程
+fn run_weasel_quit_with_timeout(server_exe: &std::path::Path, timeout_ms: u64) {
+    let mut quit_cmd = Command::new(server_exe);
     if let Some(parent) = server_exe.parent() {
         quit_cmd.current_dir(parent);
     }
@@ -170,8 +162,102 @@ pub fn stop_weasel_server() -> bool {
         use std::os::windows::process::CommandExt;
         quit_cmd.creation_flags(0x08000000);
     }
-    let _ = quit_cmd.status();
-    std::thread::sleep(Duration::from_millis(350));
+    if let Ok(mut child) = quit_cmd.spawn() {
+        let start = Instant::now();
+        let timeout = Duration::from_millis(timeout_ms);
+        loop {
+            match child.try_wait() {
+                Ok(Some(_)) => break,
+                Ok(None) => {
+                    if start.elapsed() >= timeout {
+                        let _ = child.kill();
+                        break;
+                    }
+                    std::thread::sleep(Duration::from_millis(30));
+                }
+                Err(_) => break,
+            }
+        }
+    }
+}
+
+/// 静默停止 WeaselServer.exe，释放 lunar.db / *.gram 等内存映射文件句柄（避免 Windows os error 1224）
+pub fn stop_weasel_server() -> bool {
+    let Some(server_exe) = find_weasel_server_exe() else {
+        return false;
+    };
+    run_weasel_quit_with_timeout(&server_exe, 2000);
+    std::thread::sleep(Duration::from_millis(300));
+    true
+}
+
+/// 强制停止并重新启动 WeaselServer.exe（按当前磁盘配置彻底重启小狼毫服务）
+pub fn force_restart_weasel_server() -> DeployResult {
+    if IS_DEPLOYING
+        .compare_exchange(false, true, Ordering::SeqCst, Ordering::SeqCst)
+        .is_err()
+    {
+        return DeployResult {
+            success: false,
+            message: "小狼毫部署或重启任务正在进行中，请稍候".to_string(),
+            deployer_used: String::new(),
+        };
+    }
+    let _guard = DeployGuard;
+    let Some(server_exe) = find_weasel_server_exe() else {
+        return DeployResult {
+            success: false,
+            message: "未找到 WeaselServer.exe，请检查小狼毫是否已安装".to_string(),
+            deployer_used: String::new(),
+        };
+    };
+
+    // 1. 先发送官方 /q 优雅退出（带 2 秒超时兜底）
+    run_weasel_quit_with_timeout(&server_exe, 2000);
+    std::thread::sleep(Duration::from_millis(200));
+
+    // 2. 兜底强杀可能卡住的 WeaselServer.exe 进程
+    let mut kill_cmd = Command::new("taskkill");
+    kill_cmd.args(["/F", "/IM", "WeaselServer.exe"]);
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        kill_cmd.creation_flags(0x08000000);
+    }
+    let _ = kill_cmd.status();
+    std::thread::sleep(Duration::from_millis(160));
+
+    // 3. 重新拉起 WeaselServer.exe
+    start_weasel_server();
+
+    DeployResult {
+        success: true,
+        message: "已按当前配置强制重启小狼毫服务！".to_string(),
+        deployer_used: server_exe.to_string_lossy().to_string(),
+    }
+}
+
+/// 极速热刷新 WeaselServer.exe（用于外观直接写入 build/weasel.yaml 后立即生效，~0.25s）
+/// 使用互斥锁串行排队，确保连续快速修改外观时最后一次改动绝不被跳过
+pub fn fast_reload_weasel_server() -> bool {
+    let _serial = FAST_RELOAD_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let wait_start = Instant::now();
+    while IS_DEPLOYING
+        .compare_exchange(false, true, Ordering::SeqCst, Ordering::SeqCst)
+        .is_err()
+    {
+        if wait_start.elapsed() >= Duration::from_secs(3) {
+            return false;
+        }
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    let _guard = DeployGuard;
+    let Some(server_exe) = find_weasel_server_exe() else {
+        return false;
+    };
+    run_weasel_quit_with_timeout(&server_exe, 2000);
+    std::thread::sleep(Duration::from_millis(160));
+    start_weasel_server();
     true
 }
 
