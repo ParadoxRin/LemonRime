@@ -1,9 +1,13 @@
-﻿; Inno Setup 6 Script - WeaselTune (Rime Wanxiang Win11 Custom v1.1.0)
+﻿; Inno Setup 6 Script - WeaselTune (Rime Wanxiang Win11 Custom v1.1.1)
+; 全部采用相对本脚本目录（SourcePath）的路径，clone 仓库后即可直接编译，无需硬编码个人目录
 #define MyAppName "WeaselTune"
 #define MyAppShortName "WeaselTune"
-#define MyAppVersion "1.1.0"
+#define MyAppVersion "1.1.1"
 #define MyAppPublisher "ParadoxRin"
 #define MyAppExeName "WeaselTune.exe"
+#define RepoRoot SourcePath + "\..\.."
+#define StagingDir SourcePath + "\..\..\..\Installer-Staging"
+#define ReleaseOutDir SourcePath + "\..\..\.."
 
 [Setup]
 AppId={{8D6B4A2E-5F19-4C7A-9B3E-21A8F0D6C418}
@@ -13,9 +17,9 @@ AppPublisher={#MyAppPublisher}
 DefaultDirName={autopf}\WeaselTune
 DefaultGroupName=WeaselTune
 DisableProgramGroupPage=yes
-OutputDir=c:\Users\Rin\Documents\Rime-Download
+OutputDir={#ReleaseOutDir}
 OutputBaseFilename=Rime-Wanxiang-Win11-Setup
-SetupIconFile=c:\Users\Rin\Documents\Rime-Download\WeaselTune-src\extras\win11-wanxiang\icons\rime-app.ico
+SetupIconFile={#SourcePath}\icons\rime-app.ico
 UninstallDisplayIcon={app}\rime-app.ico
 UninstallDisplayName=WeaselTune
 Compression=lzma2/fast
@@ -35,20 +39,20 @@ Name: "desktopicon"; Description: "创建 WeaselTune 配置中心桌面快捷方
 
 [Files]
 ; 1. 定制控制面板、图标与部署/卸载脚本
-Source: "c:\Users\Rin\Documents\Rime-Download\Installer-Staging\WeaselTune.exe"; DestDir: "{app}"; Flags: ignoreversion
-Source: "c:\Users\Rin\Documents\Rime-Download\WeaselTune-src\extras\win11-wanxiang\icons\rime-app.ico"; DestDir: "{app}"; Flags: ignoreversion
-Source: "c:\Users\Rin\Documents\Rime-Download\WeaselTune-src\extras\win11-wanxiang\deploy-weasel.ps1"; DestDir: "{app}"; Flags: ignoreversion
-Source: "c:\Users\Rin\Documents\Rime-Download\WeaselTune-src\extras\win11-wanxiang\uninstall-all.ps1"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#StagingDir}\WeaselTune.exe"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#SourcePath}\icons\rime-app.ico"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#SourcePath}\deploy-weasel.ps1"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#SourcePath}\uninstall-all.ps1"; DestDir: "{app}"; Flags: ignoreversion
 
 ; 2. 小狼毫 0.18.0 安装程序（安装后自动删除临时文件）
-Source: "c:\Users\Rin\Documents\Rime-Download\Installer-Staging\weasel-0.18.0.0-installer.exe"; DestDir: "{tmp}"; Flags: deleteafterinstall nocompression
+Source: "{#StagingDir}\weasel-0.18.0.0-installer.exe"; DestDir: "{tmp}"; Flags: deleteafterinstall nocompression
 
 ; 3. 万象拼音方案、最新词库、Lua 脚本、现代任务栏图标（覆盖更新）
 ; （Octagram 语法语言模型已改为在 WeaselTune 中按需下载，不再打包进安装程序）
-Source: "c:\Users\Rin\Documents\Rime-Download\Installer-Staging\rime-user\*"; DestDir: "{userappdata}\Rime"; Excludes: "*.custom.yaml,custom_phrase.dict.yaml"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "{#StagingDir}\rime-user\*"; DestDir: "{userappdata}\Rime"; Excludes: "*.custom.yaml,custom_phrase.dict.yaml"; Flags: ignoreversion recursesubdirs createallsubdirs
 ; 4. 用户自定义补丁与短语：全新安装时写入 Win11 万象默认配置，覆盖升级时完整保留用户个人设置
-Source: "c:\Users\Rin\Documents\Rime-Download\Installer-Staging\rime-user\*.custom.yaml"; DestDir: "{userappdata}\Rime"; Flags: onlyifdoesntexist
-Source: "c:\Users\Rin\Documents\Rime-Download\Installer-Staging\rime-user\custom_phrase.dict.yaml"; DestDir: "{userappdata}\Rime"; Flags: onlyifdoesntexist
+Source: "{#StagingDir}\rime-user\*.custom.yaml"; DestDir: "{userappdata}\Rime"; Flags: onlyifdoesntexist
+Source: "{#StagingDir}\rime-user\custom_phrase.dict.yaml"; DestDir: "{userappdata}\Rime"; Flags: onlyifdoesntexist
 
 [Icons]
 Name: "{group}\{#MyAppShortName}"; Filename: "{app}\{#MyAppExeName}"; IconFilename: "{app}\rime-app.ico"

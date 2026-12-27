@@ -5,7 +5,7 @@ param(
 
 $ErrorActionPreference = 'SilentlyContinue'
 
-# 1. Gracefully quit WeaselServer first, then stop remaining processes
+# 1. Gracefully quit WeaselServer first (with 3s timeout), then stop remaining processes
 $weaselDirs = @(
   'C:\Program Files\Rime\weasel-0.18.0',
   'C:\Program Files (x86)\Rime\weasel-0.18.0'
@@ -13,7 +13,12 @@ $weaselDirs = @(
 foreach ($wd in $weaselDirs) {
   $srv = Join-Path $wd 'WeaselServer.exe'
   if (Test-Path $srv) {
-    Start-Process -FilePath $srv -ArgumentList '/q' -WindowStyle Hidden -Wait
+    $qProc = Start-Process -FilePath $srv -ArgumentList '/q' -WorkingDirectory $wd -WindowStyle Hidden -PassThru
+    if ($qProc) {
+      if (-not $qProc.WaitForExit(3000)) {
+        try { $qProc.Kill() } catch {}
+      }
+    }
   }
 }
 Get-Process WeaselTune, WeaselServer, WeaselDeployer -ErrorAction SilentlyContinue | Stop-Process -Force

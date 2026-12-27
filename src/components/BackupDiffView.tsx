@@ -1,5 +1,6 @@
 import React, { useState, useMemo } from 'react';
 import { BackupSnapshot, DiffItem } from '../types';
+import { fluentAlert } from './FluentDialogHost';
 import {
   History,
   RotateCcw,
@@ -268,7 +269,11 @@ export const BackupDiffView: React.FC<BackupDiffViewProps> = ({
     try {
       await invoke('open_backups_folder', { userDir });
     } catch (e: any) {
-      alert(`打开备份文件夹失败: ${e}`);
+      await fluentAlert({
+        title: '打开备份文件夹失败',
+        message: String(e),
+        tone: 'danger',
+      });
     }
   };
 

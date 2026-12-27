@@ -17,6 +17,7 @@ import { WanxiangCoreView } from './components/WanxiangCoreView';
 import { KeysView } from './components/KeysView';
 import { PhrasesView } from './components/PhrasesView';
 import { BackupDiffView } from './components/BackupDiffView';
+import { FluentDialogHost, fluentConfirm } from './components/FluentDialogHost';
 import {
   LayoutDashboard,
   Palette,
@@ -50,7 +51,9 @@ export function App() {
   const [deploying, setDeploying] = useState(false);
   const [hasNonWeaselEdits, setHasNonWeaselEdits] = useState(false);
   const [phrasesDirty, setPhrasesDirty] = useState(false);
-  const [dictMountsDirty, setDictMountsDirty] = useState(false);
+  const [pendingDictMounts, setPendingDictMounts] = useState<Record<string, boolean>>({});
+  const [dictMountsVersion, setDictMountsVersion] = useState(0);
+  const dictMountsDirty = Object.keys(pendingDictMounts).length > 0;
   const [toastMessage, setToastMessage] = useState<{ text: string; type: 'success' | 'error' } | null>(null);
   const [instantToast, setInstantToast] = useState<string | null>(null);
   const [showCloseGuardModal, setShowCloseGuardModal] = useState(false);
@@ -272,7 +275,8 @@ export function App() {
       savedBaselineRef.current = JSON.parse(JSON.stringify(cfgRes));
       setHasNonWeaselEdits(false);
       setPhrasesDirty(false);
-      setDictMountsDirty(false);
+      setPendingDictMounts({});
+      setDictMountsVersion((v) => v + 1);
 
       // 2.5 获取出厂默认皮肤配置（用于外观重置）
       try {
@@ -502,6 +506,20 @@ export function App() {
         }
       }
 
+      // 联动写入暂存的官方词库挂载变更（未部署前不落盘，确保「放弃修改」完全无残留）
+      if (!onlyWeasel && Object.keys(pendingDictMounts).length > 0) {
+        for (const [tableName, enabled] of Object.entries(pendingDictMounts)) {
+          await invoke('toggle_dict_mount_table', {
+            userDir: env.rime_user_dir,
+            schemaId: 'wanxiang',
+            tableName,
+            enabled,
+          });
+        }
+        setPendingDictMounts({});
+        setDictMountsVersion((v) => v + 1);
+      }
+
       const res = await invoke<DeployResult>('save_config_and_deploy', {
         userDir: env.rime_user_dir,
         config,
@@ -512,7 +530,7 @@ export function App() {
         savedBaselineRef.current = JSON.parse(JSON.stringify(config));
         setHasNonWeaselEdits(false);
         setPhrasesDirty(false);
-        setDictMountsDirty(false);
+        setPendingDictMounts({});
       } else if (!onlyWeasel && res.success) {
         setHasNonWeaselEdits(false);
       }
@@ -564,11 +582,15 @@ export function App() {
   const handleResetDefaults = async () => {
     if (!env || deploying || saving || restartingRime) return;
     setShowRestartMenu(false);
-    if (
-      !confirm(
-        '确定将所有配置恢复为 Win11 万象出厂默认设置吗？\n\n• 恢复前会自动创建一份本地备份快照，可随时在「本地备份与恢复」中还原\n• 外观皮肤、锁定纯中文按键、万象开关与模糊音将重置为默认并重新部署'
-      )
-    ) {
+    const confirmed = await fluentConfirm({
+      title: '恢复 Win11 万象出厂默认配置',
+      message:
+        '确定将所有配置恢复为 Win11 万象出厂默认设置吗？\n\n• 恢复前会自动创建一份本地备份快照，可随时在「本地备份与恢复」中还原\n• 外观皮肤、锁定纯中文按键、万象开关与模糊音将重置为默认并重新部署',
+      confirmText: '确认恢复默认',
+      cancelText: '取消',
+      tone: 'warning',
+    });
+    if (!confirmed) {
       return;
     }
     setDeploying(true);
@@ -629,7 +651,15 @@ export function App() {
   // 快照回滚
   const handleRestoreSnapshot = async (id: string) => {
     if (!env) return;
-    if (!confirm(`确定要将所有配置还原至备份快照 [${id}] 吗？\n\n• 还原前会自动创建一次紧急快照\n• 自动校验 YAML 并修复失效的方案列表\n• 还原完成后自动重新部署小狼毫`)) {
+    const confirmed = await fluentConfirm({
+      title: `还原备份快照 [${id}]`,
+      message:
+        '确定要将所有配置还原至该历史备份快照吗？\n\n• 还原前会自动创建一次紧急快照\n• 自动校验 YAML 并修复失效的方案列表\n• 还原完成后自动重新部署小狼毫',
+      confirmText: '确认还原',
+      cancelText: '取消',
+      tone: 'warning',
+    });
+    if (!confirmed) {
       return;
     }
     try {
@@ -1074,13 +1104,52 @@ export function App() {
                   onTogglesChange={(newToggles) => { setHasNonWeaselEdits(true); setConfig({ ...config, rime_ice_toggles: newToggles }); }}
                   onWanxiangAdvancedChange={(newWxAdv) => { setHasNonWeaselEdits(true); setConfig({ ...config, wanxiang_advanced: newWxAdv }); }}
                   onCustomDictsChange={(newDicts) => { setHasNonWeaselEdits(true); setConfig({ ...config, custom_dicts: newDicts }); }}
-                  onDictMountsChanged={() => setDictMountsDirty(true)}
+                  pendingDictMounts={pendingDictMounts}
+                  dictMountsVersion={dictMountsVersion}
+                  onToggleDictMount={(tableName, nextEnabled, originalEnabled) => {
+                    setPendingDictMounts((prev) => {
+                      const next = { ...prev };
+                      if (nextEnabled === originalEnabled) {
+                        delete next[tableName];
+                      } else {
+                        next[tableName] = nextEnabled;
+                      }
+                      return next;
+                    });
+                  }}
                   onGrammarDownloadedAndEnable={async (nextToggles) => {
                     if (!env || !config) return;
                     const updatedConfig = { ...config, rime_ice_toggles: nextToggles };
                     setConfig(updatedConfig);
                     setDeploying(true);
                     try {
+                      // 一并落盘暂存的短语与官方词库勾选，避免部署后刷新丢失未保存改动
+                      if (phrasesDirty) {
+                        try {
+                          const fileToSave = activePhraseFile || env.recommended_phrase_file || 'custom_phrase.txt';
+                          await invoke('save_phrases', {
+                            userDir: env.rime_user_dir,
+                            items: phrases,
+                            fileName: fileToSave,
+                            schemaId: env.active_schema_id,
+                          });
+                          setPhrasesDirty(false);
+                        } catch (phraseErr) {
+                          console.warn('Auto-saving phrases during grammar deploy failed:', phraseErr);
+                        }
+                      }
+                      if (Object.keys(pendingDictMounts).length > 0) {
+                        for (const [tableName, enabled] of Object.entries(pendingDictMounts)) {
+                          await invoke('toggle_dict_mount_table', {
+                            userDir: env.rime_user_dir,
+                            schemaId: 'wanxiang',
+                            tableName,
+                            enabled,
+                          });
+                        }
+                        setPendingDictMounts({});
+                        setDictMountsVersion((v) => v + 1);
+                      }
                       const res = await invoke<DeployResult>('save_config_and_deploy', {
                         userDir: env.rime_user_dir,
                         config: updatedConfig,
@@ -1417,6 +1486,9 @@ export function App() {
           <span>{toastMessage.text}</span>
         </div>
       )}
+
+      {/* 统一 Win11 Fluent 对话框宿主（替换全部原生 alert/confirm） */}
+      <FluentDialogHost />
     </div>
   );
 }

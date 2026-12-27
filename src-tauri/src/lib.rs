@@ -12,15 +12,6 @@ use deployer::{trigger_deploy, DeployResult};
 use backup::{create_snapshot, list_snapshots, restore_snapshot, compare_diff, BackupSnapshot, DiffItem};
 use patcher::{load_unified_config, save_unified_config, save_weasel_config, UnifiedFullConfig};
 use phrases::{read_custom_phrases, save_custom_phrases as save_phrases_impl, CustomPhraseItem};
-use sync::{
-    read_installation_sync_config, save_installation_sync_config,
-    trigger_rime_sync as run_rime_sync, RimeSyncConfig,
-};
-
-#[tauri::command]
-fn get_system_applications() -> Vec<detector::SystemAppItem> {
-    detector::detect_system_applications()
-}
 
 #[tauri::command]
 fn set_window_theme(window: tauri::WebviewWindow, mode: String) {
@@ -249,11 +240,6 @@ fn save_phrases(user_dir: String, items: Vec<CustomPhraseItem>, file_name: Optio
 }
 
 #[tauri::command]
-fn get_phrase_files_status(user_dir: String, schema_id: Option<String>) -> Vec<phrases::PhraseFileInfo> {
-    phrases::list_phrase_files_info(&user_dir, schema_id.as_deref().unwrap_or(""))
-}
-
-#[tauri::command]
 fn list_backup_snapshots(user_dir: String) -> Vec<BackupSnapshot> {
     list_snapshots(&user_dir)
 }
@@ -343,18 +329,8 @@ fn open_backups_folder(user_dir: String) -> Result<(), String> {
 }
 
 #[tauri::command]
-fn get_installed_dicts(user_dir: String) -> Vec<patcher::DictFileInfo> {
-    patcher::scan_installed_dicts(&user_dir)
-}
-
-#[tauri::command]
 fn get_system_fonts() -> Vec<String> {
     patcher::enumerate_system_fonts()
-}
-
-#[tauri::command]
-fn get_schema_features(user_dir: String, schema_id: String) -> Vec<patcher::SchemeFeatureItem> {
-    patcher::detect_schema_features(&user_dir, &schema_id)
 }
 
 #[tauri::command]
@@ -368,37 +344,6 @@ fn toggle_dict_mount_table(user_dir: String, schema_id: String, table_name: Stri
 }
 
 #[tauri::command]
-fn get_schema_state_config(user_dir: String, schema_id: String) -> patcher::SchemaStateConfig {
-    patcher::get_schema_toggles_and_fuzzy(&user_dir, &schema_id)
-}
-
-#[tauri::command]
-fn get_sync_config(user_dir: String) -> RimeSyncConfig {
-    read_installation_sync_config(&user_dir)
-}
-
-#[tauri::command]
-fn save_sync_config(user_dir: String, config: RimeSyncConfig) -> Result<(), String> {
-    save_installation_sync_config(&user_dir, &config)
-}
-
-#[tauri::command]
-async fn trigger_rime_sync(deployer_path: Option<String>) -> DeployResult {
-    tauri::async_runtime::spawn_blocking(move || {
-        run_rime_sync(deployer_path)
-    }).await.unwrap_or_else(|e| DeployResult {
-        success: false,
-        message: format!("同步任务调度异常: {}", e),
-        deployer_used: String::new(),
-    })
-}
-
-#[tauri::command]
-fn pick_sync_folder() -> Result<Option<String>, String> {
-    sync::pick_sync_folder()
-}
-
-#[tauri::command]
 fn get_default_preset_schemes(user_dir: String) -> Vec<patcher::ColorSchemeItem> {
     patcher::load_preset_color_schemes(&user_dir)
 }
@@ -406,11 +351,6 @@ fn get_default_preset_schemes(user_dir: String) -> Vec<patcher::ColorSchemeItem>
 #[tauri::command]
 fn import_custom_dict(user_dir: String) -> Result<Option<patcher::CustomDictItem>, String> {
     patcher::import_dict_file_dialog(&user_dir)
-}
-
-#[tauri::command]
-fn create_empty_custom_dict(user_dir: String, name: String) -> Result<patcher::CustomDictItem, String> {
-    patcher::create_empty_dict(&user_dir, &name)
 }
 
 #[tauri::command]
@@ -462,143 +402,6 @@ fn resolve_actual_user_dir(user_dir: Option<&str>) -> Result<String, String> {
     }
 }
 
-#[derive(serde::Serialize)]
-pub struct TypingStatsDay {
-    pub date: String,
-    pub chars: u64,
-}
-
-#[derive(serde::Serialize)]
-pub struct TypingStatsStatus {
-    pub enabled: bool,
-    pub lua_installed: bool,
-    pub data_exists: bool,
-    pub total_chars: u64,
-    pub file_path: String,
-}
-
-/// 读取输入法侧 `input_stats.lua` 写入的每日字数统计（只含日期与字数）。
-#[tauri::command]
-fn read_typing_stats(user_dir: Option<String>) -> Result<Vec<TypingStatsDay>, String> {
-    let actual_dir = resolve_actual_user_dir(user_dir.as_deref())?;
-    let path = std::path::Path::new(&actual_dir).join("typing_stats.jsonl");
-    if !path.exists() {
-        return Ok(Vec::new());
-    }
-    let content = std::fs::read_to_string(&path)
-        .map_err(|e| format!("读取 typing_stats.jsonl 失败: {e}"))?;
-
-    let mut daily: std::collections::BTreeMap<String, u64> = std::collections::BTreeMap::new();
-    for line in content.lines() {
-        let line = line.trim();
-        if line.is_empty() {
-            continue;
-        }
-        let Ok(value) = serde_json::from_str::<serde_json::Value>(line) else {
-            continue;
-        };
-        let Some(date) = value.get("date").and_then(|v| v.as_str()) else {
-            continue;
-        };
-        let Some(chars) = value.get("chars").and_then(|v| v.as_u64()) else {
-            continue;
-        };
-        *daily.entry(date.to_string()).or_insert(0) += chars;
-    }
-
-    Ok(daily
-        .into_iter()
-        .map(|(date, chars)| TypingStatsDay { date, chars })
-        .collect())
-}
-
-/// 查询打字统计模块的启用与数据状态
-#[tauri::command]
-fn get_typing_stats_status(user_dir: Option<String>) -> Result<TypingStatsStatus, String> {
-    let actual_dir = resolve_actual_user_dir(user_dir.as_deref())?;
-    let u_path = std::path::Path::new(&actual_dir);
-    let lua_file = u_path.join("lua").join("input_stats.lua");
-    let lua_installed = lua_file.exists();
-
-    let stats_file = u_path.join("typing_stats.jsonl");
-    let data_exists = stats_file.exists();
-
-    let mut total_chars: u64 = 0;
-    if data_exists {
-        if let Ok(content) = std::fs::read_to_string(&stats_file) {
-            for line in content.lines() {
-                if let Ok(value) = serde_json::from_str::<serde_json::Value>(line.trim()) {
-                    if let Some(chars) = value.get("chars").and_then(|v| v.as_u64()) {
-                        total_chars += chars;
-                    }
-                }
-            }
-        }
-    }
-
-    let config = patcher::load_unified_config(&actual_dir);
-    let enabled = config.rime_ice_toggles.enable_typing_stats;
-
-    Ok(TypingStatsStatus {
-        enabled,
-        lua_installed,
-        data_exists,
-        total_chars,
-        file_path: stats_file.to_string_lossy().to_string(),
-    })
-}
-
-/// 一键开启或停用打字统计，自动维护 Lua 采集器与补丁，并静默重新部署
-#[tauri::command]
-async fn set_typing_stats_enabled(user_dir: Option<String>, enabled: bool) -> Result<DeployResult, String> {
-    tauri::async_runtime::spawn_blocking(move || {
-        let actual_dir = resolve_actual_user_dir(user_dir.as_deref())?;
-
-        // 1. 读取当前统一配置并修改开关
-        let mut config = patcher::load_unified_config(&actual_dir);
-        config.rime_ice_toggles.enable_typing_stats = enabled;
-
-        // 2. 自动写入备份快照
-        let _ = backup::create_snapshot(
-            &actual_dir,
-            Some(if enabled { "enable_typing_stats" } else { "disable_typing_stats" }),
-        );
-
-        // 3. 保存补丁并同步 Lua 文件
-        patcher::save_unified_config(&actual_dir, config)?;
-
-        // 4. 自动触发重新部署使之立即生效
-        let res = deployer::trigger_deploy(None);
-        Ok(res)
-    })
-    .await
-    .map_err(|e| format!("调度打字统计切换任务失败: {e}"))?
-}
-
-#[tauri::command]
-fn get_schema_store_catalog(user_dir: String) -> Vec<schema_store::SchemaStoreItem> {
-    let actual_dir = if user_dir.trim().is_empty() {
-        inspect_environment().rime_user_dir
-    } else {
-        user_dir
-    };
-    schema_store::get_catalog_with_local_state(&actual_dir)
-}
-
-#[tauri::command]
-async fn check_schema_store_updates(
-    user_dir: String,
-    selected_variants: Option<std::collections::HashMap<String, String>>,
-    only_item_id: Option<String>,
-) -> Result<Vec<schema_store::SchemaStoreItem>, String> {
-    let actual_dir = if user_dir.trim().is_empty() {
-        inspect_environment().rime_user_dir
-    } else {
-        user_dir
-    };
-    schema_store::check_all_updates(&actual_dir, selected_variants, only_item_id).await
-}
-
 #[tauri::command]
 async fn install_or_update_schema(
     app: tauri::AppHandle,
@@ -627,67 +430,6 @@ async fn install_or_update_schema(
 }
 
 #[tauri::command]
-async fn uninstall_schema_store_item(
-    user_dir: String,
-    item_id: String,
-    auto_deploy: bool,
-) -> Result<schema_store::SchemaUninstallResult, String> {
-    let actual_dir = if user_dir.trim().is_empty() {
-        inspect_environment().rime_user_dir
-    } else {
-        user_dir
-    };
-    schema_store::uninstall_schema(&actual_dir, &item_id, auto_deploy).await
-}
-
-#[tauri::command]
-async fn check_app_latest_release() -> Result<updater::AppLatestReleaseInfo, String> {
-    updater::check_latest_release().await
-}
-
-#[tauri::command]
-async fn download_and_apply_app_update(
-    app: tauri::AppHandle,
-    version_tag: String,
-    mirror_prefix: Option<String>,
-) -> Result<updater::AppUpdateResult, String> {
-    updater::download_and_apply_update(&app, &version_tag, mirror_prefix.as_deref()).await
-}
-
-#[tauri::command]
-fn validate_custom_lua_script(
-    content: String,
-    component_type: String,
-) -> patcher::LuaValidationResult {
-    patcher::validate_lua_script(&content, &component_type)
-}
-
-#[tauri::command]
-fn read_custom_lua_script(user_dir: String, file_name: String) -> Result<String, String> {
-    let actual_dir = resolve_actual_user_dir(Some(&user_dir))?;
-    patcher::read_custom_lua_script(&actual_dir, &file_name)
-}
-
-#[tauri::command]
-fn save_custom_lua_script(
-    user_dir: String,
-    name: String,
-    content: String,
-    component_type: String,
-    enabled: bool,
-    description: String,
-) -> Result<patcher::CustomLuaScriptItem, String> {
-    let actual_dir = resolve_actual_user_dir(Some(&user_dir))?;
-    patcher::save_custom_lua_script(&actual_dir, &name, &content, &component_type, enabled, &description)
-}
-
-#[tauri::command]
-fn delete_custom_lua_script(user_dir: String, file_name: String) -> Result<(), String> {
-    let actual_dir = resolve_actual_user_dir(Some(&user_dir))?;
-    patcher::delete_custom_lua_script(&actual_dir, &file_name)
-}
-
-#[tauri::command]
 fn export_config_bundle(user_dir: String) -> Result<Option<backup::MigrationBundleResult>, String> {
     let actual_dir = resolve_actual_user_dir(Some(&user_dir))?;
     let Some(zip_path) = backup::pick_export_bundle_path()? else {
@@ -709,12 +451,66 @@ fn import_config_bundle(user_dir: String) -> Result<Option<backup::MigrationBund
 
 use tauri::Manager;
 
+/// Windows 单实例互斥锁：防止误双击打开多个配置中心窗口导致相互覆盖 weasel.custom.yaml；
+/// 若已有实例在运行，自动将已有窗口唤醒到前台并退出当前重复进程。
+#[cfg(windows)]
+fn acquire_single_instance_guard() -> Option<*mut std::ffi::c_void> {
+    use std::ffi::OsStr;
+    use std::os::windows::ffi::OsStrExt;
+    const ERROR_ALREADY_EXISTS: u32 = 183;
+    const SW_RESTORE: i32 = 9;
+
+    #[link(name = "kernel32")]
+    extern "system" {
+        fn CreateMutexW(
+            lp_mutex_attributes: *mut std::ffi::c_void,
+            b_initial_owner: i32,
+            lp_name: *const u16,
+        ) -> *mut std::ffi::c_void;
+        fn GetLastError() -> u32;
+        fn CloseHandle(h_object: *mut std::ffi::c_void) -> i32;
+    }
+    #[link(name = "user32")]
+    extern "system" {
+        fn FindWindowW(lp_class_name: *const u16, lp_window_name: *const u16) -> *mut std::ffi::c_void;
+        fn ShowWindow(h_wnd: *mut std::ffi::c_void, n_cmd_show: i32) -> i32;
+        fn SetForegroundWindow(h_wnd: *mut std::ffi::c_void) -> i32;
+    }
+
+    let mutex_name: Vec<u16> = OsStr::new("Local\\WeaselTune_Win11_SingleInstance_Mutex")
+        .encode_wide()
+        .chain(std::iter::once(0))
+        .collect();
+    unsafe {
+        let handle = CreateMutexW(std::ptr::null_mut(), 1, mutex_name.as_ptr());
+        if handle.is_null() {
+            return None;
+        }
+        if GetLastError() == ERROR_ALREADY_EXISTS {
+            CloseHandle(handle);
+            let title: Vec<u16> = OsStr::new("WeaselTune - 小狼毫配置中心")
+                .encode_wide()
+                .chain(std::iter::once(0))
+                .collect();
+            let hwnd = FindWindowW(std::ptr::null(), title.as_ptr());
+            if !hwnd.is_null() {
+                ShowWindow(hwnd, SW_RESTORE);
+                SetForegroundWindow(hwnd);
+            }
+            std::process::exit(0);
+        }
+        Some(handle)
+    }
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    #[cfg(windows)]
+    let _single_instance_guard = acquire_single_instance_guard();
+
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
         .setup(|app| {
-            updater::cleanup_old_update_artifacts();
             if let Some(window) = app.get_webview_window("main") {
                 let _ = window.set_theme(None);
                 if let Some(icon) = app.default_window_icon() {
@@ -728,7 +524,6 @@ pub fn run() {
             get_system_theme,
             has_english_keyboard,
             get_environment_status,
-            get_system_applications,
             get_full_config,
             save_config_and_deploy,
             apply_weasel_appearance_instant,
@@ -744,35 +539,14 @@ pub fn run() {
             open_in_explorer,
             open_file_in_editor,
             open_backups_folder,
-            get_installed_dicts,
             get_system_fonts,
-            get_schema_features,
             get_schema_dict_mounts,
             toggle_dict_mount_table,
-            get_schema_state_config,
-            get_sync_config,
-            save_sync_config,
-            trigger_rime_sync,
-            pick_sync_folder,
             get_default_preset_schemes,
             import_custom_dict,
-            create_empty_custom_dict,
             delete_custom_dict,
             parse_color_scheme_yaml,
-            get_phrase_files_status,
-            read_typing_stats,
-            get_typing_stats_status,
-            set_typing_stats_enabled,
-            get_schema_store_catalog,
-            check_schema_store_updates,
             install_or_update_schema,
-            uninstall_schema_store_item,
-            check_app_latest_release,
-            download_and_apply_app_update,
-            validate_custom_lua_script,
-            read_custom_lua_script,
-            save_custom_lua_script,
-            delete_custom_lua_script,
             export_config_bundle,
             import_config_bundle,
         ])
@@ -783,6 +557,7 @@ pub fn run() {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::sync::{read_installation_sync_config, save_installation_sync_config, RimeSyncConfig};
 
     #[test]
     fn test_environment_detection() {

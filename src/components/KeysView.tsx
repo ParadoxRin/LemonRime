@@ -2,6 +2,7 @@ import React, { useState, useRef, useEffect } from 'react';
 import { invoke } from '@tauri-apps/api/core';
 import { KeyBindingsConfig, SchemaItem, CustomPunctRule } from '../types';
 import { CustomPunctCard } from './CustomPunctCard';
+import { fluentConfirm } from './FluentDialogHost';
 import { Keyboard, ArrowUpDown, Check, SlidersHorizontal, X, Radio, Command, Hash, AlertTriangle } from 'lucide-react';
 
 interface KeysViewProps {
@@ -177,15 +178,18 @@ export const KeysView: React.FC<KeysViewProps> = ({
 
   const forceChinese = Boolean(keyBindings.force_chinese_mode);
 
-  const handleToggleForceChinese = (enabled: boolean) => {
+  const handleToggleForceChinese = async (enabled: boolean) => {
     if (enabled) {
-      if (
-        !hasEngKeyboard &&
-        !confirm(
-          '未检测到 Windows 系统英文键盘（ENG）。\n\n开启「锁定纯中文模式」后，Rime 内部将禁用 Shift / Caps Lock 中英切换。如果系统没有英文键盘，可能会导致难以输入英文。\n\n建议先在 Windows「设置 → 时间和语言 → 语言和区域」中添加英语键盘。\n\n确定仍要开启吗？'
-        )
-      ) {
-        return;
+      if (!hasEngKeyboard) {
+        const confirmed = await fluentConfirm({
+          title: '未检测到系统英文键盘（ENG）',
+          message:
+            '开启「锁定纯中文模式」后，Rime 内部将禁用 Shift / Caps Lock 中英切换。如果系统没有英文键盘，可能会导致难以输入英文。\n\n建议先在 Windows「设置 → 时间和语言 → 语言和区域」中添加英语键盘。\n\n确定仍要开启吗？',
+          confirmText: '仍要开启',
+          cancelText: '暂不开启',
+          tone: 'warning',
+        });
+        if (!confirmed) return;
       }
       updateKb({
         force_chinese_mode: true,

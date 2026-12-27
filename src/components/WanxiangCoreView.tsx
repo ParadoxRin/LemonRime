@@ -11,6 +11,7 @@ import {
 } from '../types';
 import { WanxiangQuickCmdsCard } from './WanxiangQuickCmdsCard';
 import { WanxiangAdvancedCard } from './WanxiangAdvancedCard';
+import { fluentConfirm } from './FluentDialogHost';
 import { Cpu, SlidersHorizontal, Database, Sparkles, FolderOpen, Download, Upload, Trash2, AlertCircle, CheckCircle2, Terminal } from 'lucide-react';
 
 interface WanxiangCoreViewProps {
@@ -24,7 +25,9 @@ interface WanxiangCoreViewProps {
   onTogglesChange: (toggles: RimeIceToggles) => void;
   onWanxiangAdvancedChange: (next: WanxiangAdvancedConfig) => void;
   onCustomDictsChange?: (next: CustomDictItem[]) => void;
-  onDictMountsChanged?: () => void;
+  pendingDictMounts?: Record<string, boolean>;
+  dictMountsVersion?: number;
+  onToggleDictMount?: (tableName: string, nextEnabled: boolean, originalEnabled: boolean) => void;
   onGrammarDownloadedAndEnable?: (nextToggles: RimeIceToggles) => Promise<void> | void;
 }
 
@@ -39,11 +42,12 @@ export const WanxiangCoreView: React.FC<WanxiangCoreViewProps> = ({
   onTogglesChange,
   onWanxiangAdvancedChange,
   onCustomDictsChange,
-  onDictMountsChanged,
+  pendingDictMounts = {},
+  dictMountsVersion = 0,
+  onToggleDictMount,
   onGrammarDownloadedAndEnable,
 }) => {
   const [mountsInfo, setMountsInfo] = useState<SchemaDictMountsInfo | null>(null);
-  const [togglingTable, setTogglingTable] = useState<string | null>(null);
   const [mountError, setMountError] = useState<string | null>(null);
   const [importingDict, setImportingDict] = useState(false);
   const [importNotice, setImportNotice] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
@@ -68,27 +72,11 @@ export const WanxiangCoreView: React.FC<WanxiangCoreViewProps> = ({
 
   useEffect(() => {
     loadMounts();
-  }, [userDir]);
+  }, [userDir, dictMountsVersion]);
 
-  const handleToggleTable = async (tableName: string, nextEnabled: boolean) => {
-    if (!userDir || togglingTable) return;
-    setTogglingTable(tableName);
+  const handleToggleTable = (tableName: string, nextEnabled: boolean, originalEnabled: boolean) => {
     setMountError(null);
-    try {
-      const updated = await invoke<SchemaDictMountsInfo>('toggle_dict_mount_table', {
-        userDir,
-        schemaId: 'wanxiang',
-        tableName,
-        enabled: nextEnabled,
-      });
-      setMountsInfo(updated);
-      onDictMountsChanged?.();
-    } catch (e: any) {
-      console.error('切换词库挂载失败:', e);
-      setMountError(`切换词库失败：${typeof e === 'string' ? e : e?.message || '请检查 wanxiang.dict.yaml'}`);
-    } finally {
-      setTogglingTable(null);
-    }
+    onToggleDictMount?.(tableName, nextEnabled, originalEnabled);
   };
 
   const handleImportExternalDict = async () => {
@@ -126,7 +114,14 @@ export const WanxiangCoreView: React.FC<WanxiangCoreViewProps> = ({
 
   const handleDeleteCustomDict = async (fileName: string) => {
     if (!userDir || !onCustomDictsChange) return;
-    if (!confirm(`确定删除已导入的外部词库「${fileName}」吗？`)) return;
+    const confirmed = await fluentConfirm({
+      title: '删除外部词库',
+      message: `确定删除已导入的外部词库「${fileName}」吗？\n\n删除后需点击右上角「保存并重新部署」使其从输入法中移除。`,
+      confirmText: '确认删除',
+      cancelText: '取消',
+      tone: 'danger',
+    });
+    if (!confirmed) return;
     try {
       await invoke('delete_custom_dict', { userDir, fileName });
       onCustomDictsChange(customDicts.filter((d) => d.file_name !== fileName));
@@ -499,7 +494,7 @@ export const WanxiangCoreView: React.FC<WanxiangCoreViewProps> = ({
           )}
         </div>
         <div style={{ fontSize: '12px', color: 'var(--text-muted)', marginBottom: '12px' }}>
-          勾选启停子词库，修改立即写入 `wanxiang.dict.yaml`；导入搜狗 `.scel` / 百度 `.bdict` / Rime `.dict.yaml` / `.txt` 会自动转换为万象带声调词库，点击右上角重新部署后生效。
+          勾选启停子词库，点击右上角「保存并重新部署」后写入 `wanxiang.dict.yaml` 并生效（未部署前关闭并放弃修改不会改动磁盘文件）；导入搜狗 `.scel` / 百度 `.bdict` / Rime `.dict.yaml` / `.txt` 会自动转换为万象带声调词库。
         </div>
 
         {importNotice && (
@@ -529,8 +524,9 @@ export const WanxiangCoreView: React.FC<WanxiangCoreViewProps> = ({
 
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '8px' }}>
           {(mountsInfo?.mounted_tables || []).map((t) => {
-            const missingFile = !t.exists && !t.enabled;
-            const isDisabled = togglingTable === t.name || missingFile;
+            const effectiveEnabled = pendingDictMounts[t.name] ?? t.enabled;
+            const missingFile = !t.exists && !effectiveEnabled;
+            const isDisabled = missingFile;
             return (
               <label
                 key={t.name}
@@ -541,17 +537,17 @@ export const WanxiangCoreView: React.FC<WanxiangCoreViewProps> = ({
                   gap: '10px',
                   padding: '9px 12px',
                   borderRadius: '6px',
-                  backgroundColor: t.enabled ? 'var(--accent-glow)' : 'var(--bg-tertiary)',
-                  border: t.enabled ? '1px solid var(--border-accent)' : '1px solid var(--border)',
-                  opacity: missingFile ? 0.52 : t.enabled ? 1 : 0.78,
-                  cursor: togglingTable === t.name ? 'wait' : missingFile ? 'not-allowed' : 'pointer',
+                  backgroundColor: effectiveEnabled ? 'var(--accent-glow)' : 'var(--bg-tertiary)',
+                  border: effectiveEnabled ? '1px solid var(--border-accent)' : '1px solid var(--border)',
+                  opacity: missingFile ? 0.52 : effectiveEnabled ? 1 : 0.78,
+                  cursor: missingFile ? 'not-allowed' : 'pointer',
                 }}
               >
                 <input
                   type="checkbox"
                   disabled={isDisabled}
-                  checked={t.enabled}
-                  onChange={(e) => handleToggleTable(t.name, e.target.checked)}
+                  checked={effectiveEnabled}
+                  onChange={(e) => handleToggleTable(t.name, e.target.checked, t.enabled)}
                   style={{ width: '15px', height: '15px', flexShrink: 0, cursor: isDisabled ? 'not-allowed' : 'pointer' }}
                 />
                 <div style={{ minWidth: 0, flex: 1 }}>

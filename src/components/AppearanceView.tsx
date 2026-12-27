@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { ColorSchemeItem, WeaselStyleConfig, RimeIceToggles } from '../types';
 import { CandidatePreview } from './CandidatePreview';
+import { fluentAlert } from './FluentDialogHost';
 import {
   Palette,
   Layout,
@@ -344,7 +345,11 @@ hilited_comment_text_color: 0xFFD9F99D`;
   const handleApplyManual = () => {
     const trimmedName = manualName.trim();
     if (!trimmedName) {
-      alert('请输入皮肤方案名称');
+      void fluentAlert({
+        title: '缺少皮肤名称',
+        message: '请输入皮肤方案名称后再保存。',
+        tone: 'warning',
+      });
       return;
     }
     let sid = manualId.trim().toLowerCase().replace(/[^a-z0-9_]/g, '_');
