@@ -586,14 +586,14 @@ fn run_ps_dialog(script: &str) -> Result<Option<String>, String> {
 }
 
 pub fn pick_export_bundle_path() -> Result<Option<String>, String> {
-    let default_name = format!("WeaselTune-config-{}.zip", Local::now().format("%Y%m%d"));
+    let default_name = format!("LemonRime-config-{}.zip", Local::now().format("%Y%m%d"));
     let script = format!(
         r#"
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
 $OutputEncoding = [System.Text.Encoding]::UTF8
 Add-Type -AssemblyName System.Windows.Forms
 $dialog = New-Object System.Windows.Forms.SaveFileDialog
-$dialog.Title = '导出 WeaselTune 配置迁移包 (.zip)'
+$dialog.Title = '导出 LemonRime 配置迁移包 (.zip)'
 $dialog.Filter = 'ZIP 配置迁移包 (*.zip)|*.zip'
 $dialog.FileName = '{}'
 $dialog.DefaultExt = 'zip'
@@ -615,7 +615,7 @@ pub fn pick_import_bundle_path() -> Result<Option<String>, String> {
 $OutputEncoding = [System.Text.Encoding]::UTF8
 Add-Type -AssemblyName System.Windows.Forms
 $dialog = New-Object System.Windows.Forms.OpenFileDialog
-$dialog.Title = '选择要导入的 WeaselTune 配置迁移包 (.zip)'
+$dialog.Title = '选择要导入的 LemonRime 配置迁移包 (.zip)'
 $dialog.Filter = 'ZIP 配置迁移包 (*.zip)|*.zip|所有文件 (*.*)|*.*'
 $dialog.Multiselect = $false
 $form = New-Object System.Windows.Forms.Form

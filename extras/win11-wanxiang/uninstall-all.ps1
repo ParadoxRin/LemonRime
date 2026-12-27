@@ -21,7 +21,7 @@ foreach ($wd in $weaselDirs) {
     }
   }
 }
-Get-Process WeaselTune, WeaselServer, WeaselDeployer -ErrorAction SilentlyContinue | Stop-Process -Force
+Get-Process LemonRime, WeaselTune, WeaselServer, WeaselDeployer -ErrorAction SilentlyContinue | Stop-Process -Force
 Start-Sleep -Milliseconds 350
 
 # 2. Restore Windows TSF IME profile icon to weasel.dll before uninstalling

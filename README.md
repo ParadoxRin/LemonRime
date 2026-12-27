@@ -9,7 +9,7 @@
 
 ---
 
-# 🍋 WeaselTune（Win11 万象拼音定制版）
+# 🍋 LemonRime（Win11 万象拼音定制版）
 
 基于 [harry10086/WeaselTune](https://github.com/harry10086/WeaselTune) 深度定制，专为 **Windows 11 + 小狼毫（Weasel 0.18）+ 万象拼音（Wanxiang）** 打造的纯离线原生风格控制面板与一键安装引导。
 
@@ -33,7 +33,7 @@
 
 ## 📦 一键安装
 
-前往 [GitHub Releases](https://github.com/ParadoxRin/WeaselTune/releases/latest) 下载 `Rime-Wanxiang-Win11-Setup.exe` 双击运行，即可全自动完成安装与部署：
+前往 [GitHub Releases](https://github.com/ParadoxRin/LemonRime/releases/latest) 下载 `LemonRime-Win11-Setup.exe` 双击运行，即可全自动完成安装与部署：
 
 > **安全提示**：本项目为个人开源项目，未购买商业代码签名证书。若首次运行遇到 Windows SmartScreen 提示，点击 **「更多信息 → 仍要运行」** 即可。Release 页附有完整 **SHA-256 校验值**，本仓库**源码完全开源，支持自行审计与编译**。
 
@@ -44,7 +44,7 @@
 | **Octagram 语法模型（按需下载）** | 已从安装包移出（节省 ~366 MB），如需长句整句预测，在控制台「词库与特性」选择直连或国内镜像源点击 **「下载并启用」** 即可一键下载并自动部署 |
 | **Win11 微软拼音明/暗双皮肤** | 像素级对齐同心圆角、独立候选槽距、选中竖条 `❙`、彩色 Emoji 字体回退链与灰度抗锯齿 |
 | **全新透明图标体系** | 应用、窗口、快捷方式与 Windows 任务栏输入法本体采用**透明 3D 柠檬 🍋**；任务栏中英状态采用与系统 `ENG` 一致的无底框纯文字 **`CN` / `EN`** |
-| **完整卸载程序** | 在 Windows **设置 → 应用 → 已安装的应用** 搜索 **`WeaselTune`** 即可卸载，一键停服、恢复 TSF 默认图标、静默卸载小狼毫并可选彻底清理 `%APPDATA%\Rime` |
+| **完整卸载程序** | 在 Windows **设置 → 应用 → 已安装的应用** 搜索 **`LemonRime`** 即可卸载，一键停服、恢复 TSF 默认图标、静默卸载小狼毫并可选彻底清理 `%APPDATA%\Rime` |
 
 ---
 
@@ -84,12 +84,12 @@
 - **Node.js** `v20+`
 - **Rust Toolchain**（`rustup` / `cargo`）
 - **Microsoft C++ Build Tools**（勾选「使用 C++ 的桌面开发」）
-- **Inno Setup 6**（仅制作一键安装引导 `Rime-Wanxiang-Win11-Setup.exe` 时需要）
+- **Inno Setup 6**（仅制作一键安装引导 `LemonRime-Win11-Setup.exe` 时需要）
 
 ### 本地开发与测试
 ```powershell
-git clone https://github.com/ParadoxRin/WeaselTune.git
-cd WeaselTune
+git clone https://github.com/ParadoxRin/LemonRime.git
+cd LemonRime
 npm install
 
 # 前端类型检查
@@ -105,7 +105,7 @@ cargo test --lib
 
 ### 编译单文件版与制作安装包
 ```powershell
-# 生成单文件便携版：src-tauri/target/release/WeaselTune.exe
+# 生成单文件便携版：src-tauri/target/release/LemonRime.exe
 npm run build:portable
 ```
 一键安装包脚本位于 `extras/win11-wanxiang/Rime-Wanxiang-Win11.iss`（配套同目录下的 `deploy-weasel.ps1`、`uninstall-all.ps1`、皮肤补丁与图标，使用 Inno Setup 6 `ISCC.exe` 编译）。
@@ -115,7 +115,7 @@ npm run build:portable
 ## 📂 项目结构
 
 ```text
-WeaselTune/
+LemonRime/
 ├── src-tauri/                          # Rust 后端（Tauri 2）
 │   └── src/
 │       ├── patcher.rs                  # Rime *.custom.yaml 无损补丁、万象声调补全与 .scel/.bdict 解析

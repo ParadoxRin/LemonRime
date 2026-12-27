@@ -802,11 +802,11 @@ export function App() {
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexShrink: 0, paddingRight: '6px' }}>
             <img
               src="/lemon_logo.png"
-              alt="WeaselTune Logo"
+              alt="LemonRime Logo"
               style={{ width: '20px', height: '20px', objectFit: 'contain' }}
             />
             <span style={{ fontSize: '13.5px', fontWeight: 600, color: 'var(--text-main)' }}>
-              WeaselTune
+              LemonRime
             </span>
           </div>
 

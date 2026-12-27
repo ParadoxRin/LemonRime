@@ -477,7 +477,7 @@ fn acquire_single_instance_guard() -> Option<*mut std::ffi::c_void> {
         fn SetForegroundWindow(h_wnd: *mut std::ffi::c_void) -> i32;
     }
 
-    let mutex_name: Vec<u16> = OsStr::new("Local\\WeaselTune_Win11_SingleInstance_Mutex")
+    let mutex_name: Vec<u16> = OsStr::new("Local\\LemonRime_Win11_SingleInstance_Mutex")
         .encode_wide()
         .chain(std::iter::once(0))
         .collect();
@@ -488,7 +488,7 @@ fn acquire_single_instance_guard() -> Option<*mut std::ffi::c_void> {
         }
         if GetLastError() == ERROR_ALREADY_EXISTS {
             CloseHandle(handle);
-            let title: Vec<u16> = OsStr::new("WeaselTune - 小狼毫配置中心")
+            let title: Vec<u16> = OsStr::new("LemonRime - 小狼毫配置中心")
                 .encode_wide()
                 .chain(std::iter::once(0))
                 .collect();
@@ -551,7 +551,7 @@ pub fn run() {
             import_config_bundle,
         ])
         .run(tauri::generate_context!())
-        .expect("error while running WeaselTune");
+        .expect("error while running LemonRime");
 }
 
 #[cfg(test)]
