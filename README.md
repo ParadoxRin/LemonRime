@@ -37,7 +37,9 @@
 
 ## 📦 一键安装（约 47 MB · 开箱即用）
 
-前往 [GitHub Releases](https://github.com/ParadoxRin/WeaselTune/releases/latest) 下载 `Rime-Wanxiang-Win11-Setup.exe` 双击运行，即可全自动完成安装与部署（本软件为个人开源项目，未购买商业代码签名证书，若首次运行遇到 Windows SmartScreen 提示，点击「更多信息 → 仍要运行」即可，Release 页附有 SHA-256 校验值）：
+前往 [GitHub Releases](https://github.com/ParadoxRin/WeaselTune/releases/latest) 下载 `Rime-Wanxiang-Win11-Setup.exe` 双击运行，即可全自动完成安装与部署：
+
+> **安全提示**：本项目为个人开源项目，未购买商业代码签名证书。若首次运行遇到 Windows SmartScreen 提示，点击 **「更多信息 → 仍要运行」** 即可。Release 页附有完整 **SHA-256 校验值**，本仓库**源码完全开源，支持自行审计与编译**。
 
 | 内置组件 | 说明 |
 | :--- | :--- |
