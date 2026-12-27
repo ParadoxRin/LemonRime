@@ -2441,6 +2441,13 @@ key_binder:
         cfg.wanxiang_advanced.cmd_shijian_enabled = Some(false);
         cfg.wanxiang_advanced.cmd_calculator_enabled = Some(false);
         cfg.wanxiang_advanced.cmd_paired_trigger = Some("".to_string());
+        cfg.wanxiang_advanced.enable_completion = Some(false);
+        cfg.wanxiang_advanced.english_completion = Some(false);
+        cfg.wanxiang_advanced.english_spacing = Some("off".to_string());
+        cfg.wanxiang_advanced.slash_symbols_enabled = Some(false);
+        cfg.wanxiang_advanced.partial_commit_enabled = Some(false);
+        cfg.wanxiang_advanced.auto_phrase_enabled = Some(false);
+        cfg.wanxiang_advanced.url_email_recognizer_enabled = Some(false);
 
         patcher::save_unified_config(u_str, cfg).unwrap();
 
@@ -2464,6 +2471,13 @@ key_binder:
         assert_eq!(reloaded.wanxiang_advanced.cmd_shijian_enabled, Some(false));
         assert_eq!(reloaded.wanxiang_advanced.cmd_calculator_enabled, Some(false));
         assert_eq!(reloaded.wanxiang_advanced.cmd_paired_trigger.as_deref(), Some(""));
+        assert_eq!(reloaded.wanxiang_advanced.enable_completion, Some(false));
+        assert_eq!(reloaded.wanxiang_advanced.english_completion, Some(false));
+        assert_eq!(reloaded.wanxiang_advanced.english_spacing.as_deref(), Some("off"));
+        assert_eq!(reloaded.wanxiang_advanced.slash_symbols_enabled, Some(false));
+        assert_eq!(reloaded.wanxiang_advanced.partial_commit_enabled, Some(false));
+        assert_eq!(reloaded.wanxiang_advanced.auto_phrase_enabled, Some(false));
+        assert_eq!(reloaded.wanxiang_advanced.url_email_recognizer_enabled, Some(false));
         assert!(!reloaded.key_bindings.force_chinese_mode);
 
         // 验证开启强制中文模式后写入 switches/@0/reset: 0 并准确回读

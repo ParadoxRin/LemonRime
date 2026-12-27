@@ -309,6 +309,13 @@ export interface WanxiangAdvancedConfig {
   cmd_symbols_prefix_sym?: string;
   cmd_symbols_prefix_emoji?: string;
   cmd_paired_trigger?: string;
+  enable_completion?: boolean;
+  english_completion?: boolean;
+  english_spacing?: 'smart' | 'before' | 'after' | 'off' | string;
+  slash_symbols_enabled?: boolean;
+  partial_commit_enabled?: boolean;
+  auto_phrase_enabled?: boolean;
+  url_email_recognizer_enabled?: boolean;
   module_overrides?: Record<string, string>;
 }
 

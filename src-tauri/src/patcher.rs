@@ -1895,6 +1895,21 @@ pub struct WanxiangAdvancedConfig {
     pub cmd_symbols_prefix_emoji: Option<String>,
     #[serde(default)]
     pub cmd_paired_trigger: Option<String>,
+    // 万象底层输入特性开关（7 项）
+    #[serde(default)]
+    pub enable_completion: Option<bool>,
+    #[serde(default)]
+    pub english_completion: Option<bool>,
+    #[serde(default)]
+    pub english_spacing: Option<String>,
+    #[serde(default)]
+    pub slash_symbols_enabled: Option<bool>,
+    #[serde(default)]
+    pub partial_commit_enabled: Option<bool>,
+    #[serde(default)]
+    pub auto_phrase_enabled: Option<bool>,
+    #[serde(default)]
+    pub url_email_recognizer_enabled: Option<bool>,
     /// 万象其余高级模块 YAML 覆写映射（覆盖 paired_symbols, quick_symbol_text, super_comment,
     /// super_sequence, partial_commit, super_processor, tone_preedit, wanxiang_mixedcode,
     /// wanxiang_lookup, recognizer, editor, navigator）
@@ -6389,6 +6404,43 @@ fn load_wanxiang_advanced_config(user_dir: &str) -> WanxiangAdvancedConfig {
         adv.cmd_paired_trigger = Some(s.to_string());
     }
 
+    // 7 项万象底层输入特性回读
+    if let Some(b) = lookup_yaml_flat_or_path(patch, "translator/enable_completion", &["translator", "enable_completion"]).and_then(|v| v.as_bool()) {
+        adv.enable_completion = Some(b);
+    }
+    if let Some(b) = lookup_yaml_flat_or_path(patch, "wanxiang_english/enable_completion", &["wanxiang_english", "enable_completion"]).and_then(|v| v.as_bool()) {
+        adv.english_completion = Some(b);
+    }
+    if let Some(s) = lookup_yaml_flat_or_path(patch, "wanxiang_english/english_spacing", &["wanxiang_english", "english_spacing"]).and_then(|v| v.as_str()) {
+        adv.english_spacing = Some(s.to_string());
+    }
+    if let Some(s) = lookup_yaml_flat_or_path(patch, "recognizer/patterns/punct", &["recognizer", "patterns", "punct"]).and_then(|v| v.as_str()) {
+        if s.trim().is_empty() {
+            adv.slash_symbols_enabled = Some(false);
+        }
+    }
+    if let Some(b) = lookup_yaml_flat_or_path(patch, "partial_commit/control_digits", &["partial_commit", "control_digits"]).and_then(|v| v.as_bool()) {
+        adv.partial_commit_enabled = Some(b);
+    }
+    if let Some(n) = lookup_yaml_flat_or_path(patch, "translator/core_word_length", &["translator", "core_word_length"]).and_then(|v| v.as_u64()) {
+        if n == 0 {
+            adv.auto_phrase_enabled = Some(false);
+        }
+    } else if let Some(b) = lookup_yaml_flat_or_path(patch, "add_user_dict/enable_auto_phrase", &["add_user_dict", "enable_auto_phrase"]).and_then(|v| v.as_bool()) {
+        if !b {
+            adv.auto_phrase_enabled = Some(false);
+        }
+    }
+    if let Some(s) = lookup_yaml_flat_or_path(patch, "recognizer/patterns/url", &["recognizer", "patterns", "url"]).and_then(|v| v.as_str()) {
+        if s.trim().is_empty() {
+            adv.url_email_recognizer_enabled = Some(false);
+        }
+    } else if let Some(s) = lookup_yaml_flat_or_path(patch, "recognizer/patterns/email", &["recognizer", "patterns", "email"]).and_then(|v| v.as_str()) {
+        if s.trim().is_empty() {
+            adv.url_email_recognizer_enabled = Some(false);
+        }
+    }
+
     for &m in WANXIANG_EXTRA_MODULES {
         if let Some(mv) = patch.get(m) {
             if let Ok(rendered) = serde_yaml::to_string(mv) {
@@ -8212,6 +8264,50 @@ fn append_wanxiang_advanced_patch(wx_yaml: &mut String, adv: &WanxiangAdvancedCo
     if let Some(ref p) = adv.cmd_paired_trigger {
         ensure_header(wx_yaml);
         wx_yaml.push_str(&format!("  \"paired_symbols/trigger\": \"{}\"\n", yaml_escape_str(p)));
+    }
+
+    // 7 项万象底层输入特性开关写入
+    if adv.enable_completion == Some(false) {
+        ensure_header(wx_yaml);
+        wx_yaml.push_str("  \"translator/enable_completion\": false\n");
+    }
+    if adv.english_completion == Some(false) {
+        ensure_header(wx_yaml);
+        wx_yaml.push_str("  \"wanxiang_english/enable_completion\": false\n");
+        wx_yaml.push_str("  \"wanxiang_mixedcode/enable_completion\": false\n");
+    }
+    if let Some(ref sp) = adv.english_spacing {
+        let mode = sp.trim();
+        if matches!(mode, "off" | "before" | "after" | "smart") && mode != "smart" {
+            ensure_header(wx_yaml);
+            wx_yaml.push_str(&format!("  \"wanxiang_english/english_spacing\": \"{}\"\n", mode));
+        }
+    }
+    if adv.slash_symbols_enabled == Some(false) {
+        ensure_header(wx_yaml);
+        wx_yaml.push_str("  \"speller/alphabet\": \"zyxwvutsrqponmlkjihgfedcbaZYXWVUTSRQPONMLKJIHGFEDCBA1234567890`;\\\\\"\n");
+        wx_yaml.push_str("  \"speller/initials\": \"zyxwvutsrqponmlkjihgfedcbaZYXWVUTSRQPONMLKJIHGFEDCBA\"\n");
+        wx_yaml.push_str("  \"recognizer/patterns/punct\": \"\"\n");
+        wx_yaml.push_str("  \"recognizer/patterns/super_sym\": \"\"\n");
+        wx_yaml.push_str("  \"recognizer/patterns/super_emoji\": \"\"\n");
+        wx_yaml.push_str("  \"recognizer/patterns/super_sym_pre\": \"\"\n");
+        wx_yaml.push_str("  \"recognizer/patterns/super_emoji_pre\": \"\"\n");
+        wx_yaml.push_str("  \"recognizer/patterns/htj\": \"\"\n");
+        wx_yaml.push_str("  \"recognizer/patterns/sjc\": \"\"\n");
+    }
+    if adv.partial_commit_enabled == Some(false) {
+        ensure_header(wx_yaml);
+        wx_yaml.push_str("  \"partial_commit/control_digits\": false\n");
+    }
+    if adv.auto_phrase_enabled == Some(false) {
+        ensure_header(wx_yaml);
+        wx_yaml.push_str("  \"translator/core_word_length\": 0\n");
+        wx_yaml.push_str("  \"add_user_dict/enable_auto_phrase\": false\n");
+    }
+    if adv.url_email_recognizer_enabled == Some(false) {
+        ensure_header(wx_yaml);
+        wx_yaml.push_str("  \"recognizer/patterns/url\": \"\"\n");
+        wx_yaml.push_str("  \"recognizer/patterns/email\": \"\"\n");
     }
 
     for (module_name, raw_yaml) in &adv.module_overrides {

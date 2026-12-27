@@ -1,8 +1,8 @@
-﻿; Inno Setup 6 Script - LemonRime (Rime Wanxiang Win11 Custom v1.2.0)
+﻿; Inno Setup 6 Script - LemonRime (Rime Wanxiang Win11 Custom v1.3.0)
 ; 全部采用相对本脚本目录（SourcePath）的路径，clone 仓库后即可直接编译，无需硬编码个人目录
 #define MyAppName "LemonRime"
 #define MyAppShortName "LemonRime"
-#define MyAppVersion "1.2.0"
+#define MyAppVersion "1.3.0"
 #define MyAppPublisher "ParadoxRin"
 #define MyAppExeName "LemonRime.exe"
 #define RepoRoot SourcePath + "\..\.."
@@ -36,6 +36,12 @@ Name: "default"; MessagesFile: "compiler:Default.isl"
 
 [Tasks]
 Name: "desktopicon"; Description: "创建 LemonRime 配置中心桌面快捷方式"; GroupDescription: "附加任务:"
+
+[InstallDelete]
+; 从旧版 WeaselTune 覆盖升级时自动清理旧可执行文件与旧快捷方式，避免新旧残留混装
+Type: files; Name: "{app}\WeaselTune.exe"
+Type: files; Name: "{autodesktop}\WeaselTune.lnk"
+Type: filesandordirs; Name: "{commonprograms}\WeaselTune"
 
 [Files]
 ; 1. 定制控制面板、图标与部署/卸载脚本
