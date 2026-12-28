@@ -6,6 +6,7 @@
 - 暂时没有制作Debian/Arch版本的想法，不过核心是rust移植起来应该比较方便
 - 本项目基于 [harry10086/WeaselTune](https://github.com/harry10086/WeaselTune) 二次开发，采用 **GNU General Public License v3.0 (GPL-3.0)** 开源协议，详见根目录 [LICENSE](./LICENSE)。欢迎基于 GPL-3.0 协议自由使用、修改或向上游回传合并，禁止闭源商用，所有引用与二次分发请保留本仓库出处声明并继续以 GPL-3.0 开源。
 - 感谢 [Rime / 小狼毫 (Weasel)](https://github.com/rime/weasel) 与 [万象拼音 (rime-wanxiang)](https://github.com/amzxyz/rime-wanxiang)。
+- 感谢 Rime 社区分享的引擎层拦截 Windows TSF 自动切英文方案（`ascii_composer` 禁用内部切换键 + `lua_processor` 实时锁定 `ascii_mode`），让「锁定纯中文模式」得以 0 常驻进程直接治本。
 
 ---
 
