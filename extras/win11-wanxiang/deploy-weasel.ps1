@@ -73,9 +73,15 @@ if (-not $hasEng) {
   $wxCustom = Join-Path $env:APPDATA 'Rime\wanxiang.custom.yaml'
   if (Test-Path $wxCustom) {
     $rawWx = [System.IO.File]::ReadAllText($wxCustom, [System.Text.Encoding]::UTF8)
-    if ($rawWx -match '"switches/@0/reset":\s*0') {
-      $rawWx = $rawWx -replace '(?m)^\s*"switches/@0/reset":\s*0\r?\n', ''
-      [System.IO.File]::WriteAllText($wxCustom, $rawWx, (New-Object System.Text.UTF8Encoding($false)))
+    $updatedWx = $rawWx
+    if ($updatedWx -match '"switches/@0/reset":\s*0') {
+      $updatedWx = $updatedWx -replace '(?m)^\s*"switches/@0/reset":\s*0\r?\n', ''
+    }
+    if ($updatedWx -match 'lua_processor@\*wanxiang\.force_chinese') {
+      $updatedWx = $updatedWx -replace '(?m)^\s*"engine/processors/@before 1":\s*"lua_processor@\*wanxiang\.force_chinese"\r?\n?', ''
+    }
+    if ($updatedWx -ne $rawWx) {
+      [System.IO.File]::WriteAllText($wxCustom, $updatedWx, (New-Object System.Text.UTF8Encoding($false)))
     }
   }
 }

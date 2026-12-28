@@ -81,3 +81,4 @@ patch:
   "wanxiang_reverse/prefix": ""
   "recognizer/patterns/wanxiang_reverse": ""
   "paired_symbols/trigger": ""
+  "engine/processors/@before 1": "lua_processor@*wanxiang.force_chinese"

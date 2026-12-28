@@ -118,9 +118,12 @@ async fn save_config_and_deploy(
             save_unified_config(&user_dir, config)?;
         }
 
-        // 3. 按需触发静默重新部署
+        // 3. 按需触发干净重新部署：先停服清内存会话 -> 清 user.yaml 旧开关与 build/*.yaml 缓存 -> 部署 -> 拉起新服务
         if auto_deploy {
+            let _ = deployer::stop_weasel_server();
+            patcher::prepare_clean_deploy_state(&user_dir);
             let res = trigger_deploy(None);
+            deployer::start_weasel_server();
             Ok(res)
         } else {
             Ok(DeployResult {
@@ -211,8 +214,11 @@ async fn reset_to_win11_defaults(user_dir: String) -> Result<DeployResult, Strin
         std::fs::write(u_path.join("wanxiang.custom.yaml"), DEFAULT_WANXIANG)
             .map_err(|e| format!("恢复 wanxiang.custom.yaml 失败: {}", e))?;
 
-        // 3. 重新部署并重启小狼毫服务
+        // 3. 停服清理旧缓存 -> 重新部署 -> 拉起全新小狼毫服务
+        let _ = deployer::stop_weasel_server();
+        patcher::prepare_clean_deploy_state(&user_dir);
         let deploy_res = trigger_deploy(None);
+        deployer::start_weasel_server();
         let _ = deployer::force_restart_weasel_server();
         Ok(DeployResult {
             success: deploy_res.success,
@@ -2495,6 +2501,8 @@ key_binder:
         assert!(wx_fc.contains("\"switches/@0/reset\": 0"));
         assert!(wx_fc.contains("lua_filter@*wanxiang.emoji_pos3"));
         assert!(temp_dir.join("lua").join("wanxiang").join("emoji_pos3.lua").exists());
+        assert!(wx_fc.contains("lua_processor@*wanxiang.force_chinese"));
+        assert!(temp_dir.join("lua").join("wanxiang").join("force_chinese.lua").exists());
 
         let _ = std::fs::remove_dir_all(&temp_dir);
     }
@@ -2580,6 +2588,22 @@ style:
             patcher::normalize_emoji_font_fallback("HarmonyOS Sans SC"),
             "HarmonyOS Sans SC"
         );
+
+        // 验证 prepare_clean_deploy_state 清理 user.yaml 旧开关与 build/*.yaml 但保留核心元信息与词库 bin
+        std::fs::write(
+            temp_dir.join("user.yaml"),
+            "var:\n  last_build_time: 123456\n  previously_selected_schema: wanxiang\n  option:\n    emoji: true\n    super_tips: true\n",
+        )
+        .unwrap();
+        std::fs::write(temp_dir.join("build").join("wanxiang.table.bin"), b"dict").unwrap();
+        patcher::prepare_clean_deploy_state(u_str);
+        let user_after = std::fs::read_to_string(temp_dir.join("user.yaml")).unwrap();
+        let uval: serde_yaml::Value = serde_yaml::from_str(&user_after).unwrap();
+        assert!(uval["var"].get("option").is_none(), "应清除 user.yaml 中的旧开关缓存 var/option");
+        assert_eq!(uval["var"]["last_build_time"].as_u64(), Some(123456));
+        assert_eq!(uval["var"]["previously_selected_schema"].as_str(), Some("wanxiang"));
+        assert!(!temp_dir.join("build").join("weasel.yaml").exists(), "应删除 build/weasel.yaml 强制重编");
+        assert!(temp_dir.join("build").join("wanxiang.table.bin").exists(), "绝不应删除词库二进制文件");
 
         let _ = std::fs::remove_dir_all(&temp_dir);
     }

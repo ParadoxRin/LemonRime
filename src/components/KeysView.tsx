@@ -247,7 +247,7 @@ export const KeysView: React.FC<KeysViewProps> = ({
               锁定纯中文模式（强制中文 · 推荐）
             </div>
             <div style={{ fontSize: '11.5px', color: 'var(--text-dim)', marginTop: '2px' }}>
-              开启后禁用 Rime 内部中英切换键并强制新输入框默认中文（switches/@0/reset: 0），杜绝误触或控件触发跳英文
+              开启后禁用内部切换键、自动关闭 global_ascii 并注入 force_chinese.lua 引擎拦截器，实时按住 Windows TSF / 密码框 / 任务栏误点切英文
             </div>
           </div>
           <label className="toggle-switch">

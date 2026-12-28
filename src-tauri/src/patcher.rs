@@ -6461,6 +6461,40 @@ fn load_wanxiang_advanced_config(user_dir: &str) -> WanxiangAdvancedConfig {
     adv
 }
 
+/// 清理 Rime 运行时残留的旧开关缓存，避免「来回开关并部署后输入法仍停留在旧状态」：
+/// 1. 清除 user.yaml 中 `var/option`（switcher/save_options 持久化记忆，其优先级高于 switches/@N/reset），
+///    同时完整保留 `last_build_time` 与 `previously_selected_schema`；
+/// 2. 删除 `build/default.yaml`、`build/weasel.yaml`、`build/wanxiang.schema.yaml` 三个纯配置编译产物
+///    （绝不触碰词库 `.table.bin` / `.prism.bin`），规避 Rime 1 秒粒度时间戳导致跳过重编的问题。
+pub fn prepare_clean_deploy_state(user_dir: &str) {
+    let u_path = Path::new(user_dir);
+
+    // 1. 清理 user.yaml 中的 var/option
+    let user_yaml_path = u_path.join("user.yaml");
+    if user_yaml_path.exists() {
+        if let Ok(raw) = fs::read_to_string(&user_yaml_path) {
+            if let Ok(mut val) = serde_yaml::from_str::<serde_yaml::Value>(&raw) {
+                if let Some(var_map) = val.get_mut("var").and_then(|v| v.as_mapping_mut()) {
+                    if var_map.remove(&serde_yaml::Value::String("option".to_string())).is_some() {
+                        if let Ok(rendered) = serde_yaml::to_string(&val) {
+                            let _ = fs::write(&user_yaml_path, rendered);
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // 2. 删除纯配置编译产物，强制 WeaselDeployer /deploy 按最新 *.custom.yaml 重建
+    let build_dir = u_path.join("build");
+    for fname in &["default.yaml", "weasel.yaml", "wanxiang.schema.yaml"] {
+        let p = build_dir.join(fname);
+        if p.exists() {
+            let _ = fs::remove_file(&p);
+        }
+    }
+}
+
 /// 将 weasel.custom.yaml 中的 patch 直接合并写入 build/weasel.yaml，实现外观 0.4 秒极速生效（跳过 WeaselDeployer）
 /// 返回 Ok(true) 表示已成功热更新 build/weasel.yaml；Ok(false) 表示 build/weasel.yaml 尚不存在（需走完整部署）
 pub fn apply_weasel_patch_to_build(user_dir: &str) -> Result<bool, String> {
@@ -6929,7 +6963,13 @@ pub fn save_weasel_config(user_dir: &str, config: &UnifiedFullConfig) -> Result<
     if let Some(ms) = config.style.show_notifications_time {
         weasel_yaml.push_str(&format!("  \"show_notifications_time\": {}\n", ms));
     }
-    weasel_yaml.push_str(&format!("  \"global_ascii\": {}\n", config.style.global_ascii));
+    // 锁定纯中文模式下强制关闭 global_ascii，避免任意窗口的 TSF 英文状态全局传染
+    let effective_global_ascii = if config.key_bindings.force_chinese_mode {
+        false
+    } else {
+        config.style.global_ascii
+    };
+    weasel_yaml.push_str(&format!("  \"global_ascii\": {}\n", effective_global_ascii));
 
     weasel_yaml.push_str("\n  # 特定应用专属行为 (app_options)\n");
     if config.app_options.is_empty() {
@@ -7971,6 +8011,14 @@ pub fn save_unified_config(user_dir: &str, config: UnifiedFullConfig) -> Result<
                 let _ = fs::create_dir_all(&lua_wx_dir);
                 let _ = fs::write(lua_wx_dir.join("emoji_pos3.lua"), EMOJI_POS3_LUA);
                 wx_yaml.push_str("  \"engine/filters/@before last\": \"lua_filter@*wanxiang.emoji_pos3\"\n");
+            }
+            // 强制锁定纯中文模式：在引擎层实时拦截 Windows TSF / 密码框 / 任务栏误点将 ascii_mode 改为 true
+            if config.key_bindings.force_chinese_mode {
+                const FORCE_CHINESE_LUA: &str = include_str!("../../extras/win11-wanxiang/lua/wanxiang/force_chinese.lua");
+                let lua_wx_dir = u_path.join("lua").join("wanxiang");
+                let _ = fs::create_dir_all(&lua_wx_dir);
+                let _ = fs::write(lua_wx_dir.join("force_chinese.lua"), FORCE_CHINESE_LUA);
+                wx_yaml.push_str("  \"engine/processors/@before 1\": \"lua_processor@*wanxiang.force_chinese\"\n");
             }
             append_sorting_and_pin_patch(&mut wx_yaml, &config.rime_ice_toggles, false, false);
 
