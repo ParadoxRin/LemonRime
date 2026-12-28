@@ -2,23 +2,24 @@
 
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](./LICENSE)
 
-- 非常感谢[harry10086/WeaselTune](https://github.com/harry10086/WeaselTune)的开源，久旱逢甘霖了，况且一时半会儿没那么多钱用付费模型，一半ai一半手搓吧
-- 暂时没有制作Debian/Arch版本的想法，不过核心是rust移植起来应该比较方便
+- 感谢 [hchunhui/librime-lua](https://github.com/hchunhui/librime-lua) 与 [rime/weasel 社区](https://github.com/rime/weasel/issues) 分享的引擎层拦截 Windows TSF 自动切英文方案（`ascii_composer` 禁用内部切换键 + `lua_processor` 实时锁定 `ascii_mode`），让「锁定纯中文模式」得以 0 常驻进程直接治本。
+- 非常感谢[harry10086/WeaselTune](https://github.com/harry10086/WeaselTune)的开源，久旱逢甘霖了，不用搭建基础的架构，轻松很多
 - 本项目基于 [harry10086/WeaselTune](https://github.com/harry10086/WeaselTune) 二次开发，采用 **GNU General Public License v3.0 (GPL-3.0)** 开源协议，详见根目录 [LICENSE](./LICENSE)。欢迎基于 GPL-3.0 协议自由使用、修改或向上游回传合并，禁止闭源商用，所有引用与二次分发请保留本仓库出处声明并继续以 GPL-3.0 开源。
 - 感谢 [Rime / 小狼毫 (Weasel)](https://github.com/rime/weasel) 与 [万象拼音 (rime-wanxiang)](https://github.com/amzxyz/rime-wanxiang)。
-- 感谢 [hchunhui/librime-lua](https://github.com/hchunhui/librime-lua) 与 [rime/weasel 社区](https://github.com/rime/weasel/issues) 分享的引擎层拦截 Windows TSF 自动切英文方案（`ascii_composer` 禁用内部切换键 + `lua_processor` 实时锁定 `ascii_mode`），让「锁定纯中文模式」得以 0 常驻进程直接治本。
 
 ---
 
-# 🍋 LemonRime（Win11 万象拼音定制版）
+# 🍋 LemonRime
 
-为 **Windows 11 + 小狼毫（Weasel 0.18）+ 万象拼音（Wanxiang）** 打造的纯离线原生风格控制面板与一键安装引导。
+为 **Windows 11 + 小狼毫（Weasel 0.18）+ 万象拼音（Wanxiang）** 打造的原生风格控制面板与一键安装引导。
 
-核心目标：开箱即用，总之懒人包
+核心目标：
 
-> 其实这才是目的，微软输入法的中英文自动切换太折磨人了，微软你罪大恶极（
+> 微软输入法的中英文自动切换太折磨人了，微软你罪大恶极
 
 > 总之趁着圣诞节假期冲刺了一会儿，原版本的bug修的差不多了，也没有更多要改动的东西，算是告一段落啦（伸懒腰），有问题的话记得提个issue
+
+> 如果Windows的TSF相关内容没有变动的话，那么这边基本进入维护和微调了，计划把Debian/Arch版本提上计划
 
 > 告一段落，随心取用吧w
 
