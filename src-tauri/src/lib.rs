@@ -202,10 +202,17 @@ async fn reset_to_win11_defaults(user_dir: String) -> Result<DeployResult, Strin
         // 1. 恢复前自动创建安全备份快照，随时可在「本地备份与恢复」中回滚
         let _ = create_snapshot(&user_dir, Some("before_reset_defaults"));
 
-        // 2. 写入内置的 Win11 万象出厂默认补丁
+        // 2. 写入内置的 Win11 万象出厂默认补丁及配套 Lua 脚本
         const DEFAULT_WEASEL: &str = include_str!("../../extras/win11-wanxiang/win11-ms-pinyin.weasel.custom.yaml");
         const DEFAULT_GLOBAL: &str = include_str!("../../extras/win11-wanxiang/default.custom.yaml");
         const DEFAULT_WANXIANG: &str = include_str!("../../extras/win11-wanxiang/wanxiang.custom.yaml");
+        const FORCE_CHINESE_LUA: &str = include_str!("../../extras/win11-wanxiang/lua/wanxiang/force_chinese.lua");
+        const ASCII_SYMBOL_KEEP_LUA: &str = include_str!("../../extras/win11-wanxiang/lua/wanxiang/ascii_symbol_keep.lua");
+
+        let lua_wx_dir = u_path.join("lua").join("wanxiang");
+        let _ = std::fs::create_dir_all(&lua_wx_dir);
+        let _ = std::fs::write(lua_wx_dir.join("force_chinese.lua"), FORCE_CHINESE_LUA);
+        let _ = std::fs::write(lua_wx_dir.join("ascii_symbol_keep.lua"), ASCII_SYMBOL_KEEP_LUA);
 
         std::fs::write(u_path.join("weasel.custom.yaml"), DEFAULT_WEASEL)
             .map_err(|e| format!("恢复 weasel.custom.yaml 失败: {}", e))?;

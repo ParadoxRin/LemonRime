@@ -160,7 +160,7 @@ export const KeysView: React.FC<KeysViewProps> = ({
     { id: 'ascii_punct', key: 'Ctrl + Shift + 3', desc: '快速切换中/英标点' },
     { id: 'tab_syllable', key: 'Tab', desc: '编码区按音节右移光标' },
     { id: 'ctrl_w_delete', key: 'Ctrl + W', desc: '删除光标前一个词' },
-    { id: 'super_sequence', key: 'Ctrl + J / K / P / L', desc: '候选词前移 / 后移 / 置顶 / 还原' },
+    { id: 'super_sequence', key: 'Ctrl + J / K / P / L', desc: '候选词手动调序：前移 / 后移 / 永久置顶 / 还原（推荐开启）' },
   ];
 
   const disabledWxHotkeys = keyBindings.disabled_wanxiang_hotkeys || [];

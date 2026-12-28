@@ -26,7 +26,7 @@ patch:
   "style/paging_on_scroll": true
   "style/display_tray_icon": false
   "style/ascii_tip_follow_cursor": false
-  "show_notifications": true
+  "show_notifications": false
   "show_notifications_time": 1200
   "global_ascii": false
   "app_options": {}

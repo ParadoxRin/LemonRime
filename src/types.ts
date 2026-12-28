@@ -316,6 +316,7 @@ export interface WanxiangAdvancedConfig {
   partial_commit_enabled?: boolean;
   auto_phrase_enabled?: boolean;
   url_email_recognizer_enabled?: boolean;
+  ascii_symbol_keep_english?: boolean;
   module_overrides?: Record<string, string>;
 }
 

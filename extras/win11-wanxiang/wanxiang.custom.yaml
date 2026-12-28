@@ -1,21 +1,25 @@
-# WeaselTune 生成的万象拼音专属定制补丁
+# LemonRime 默认无感配置：万象拼音专属定制补丁
 patch:
   "menu/page_size": 7
   "translator/spelling_hints": 30
   "translator/always_show_comments": true
   # 原生状态重置补丁 (switches)
+  # @0 ascii_mode=0(中文) @1 ascii_punct=0(中标) @2 full_shape=0(半角) @3 emoji=0(关)
+  # @4 english_chinese=0(关) @5 user_predict=1(静默上下文调频) @6 preedit=2(无声调全拼)
+  # @7 s2s=0(简体) @8 abbrev=1(简码开) @9 comment_off=0(注释关) @10 super_tips=0(关)
+  # @11 charset_filter=1(过滤生僻字·仅8105常用字) @12 char_priority=0(词组优先)
   "switches/@0/reset": 0
   "switches/@1/reset": 0
   "switches/@2/reset": 0
   "switches/@3/reset": 0
   "switches/@4/reset": 0
-  "switches/@5/reset": 0
+  "switches/@5/reset": 1
   "switches/@6/reset": 2
   "switches/@7/reset": 0
   "switches/@8/reset": 1
   "switches/@9/reset": 0
   "switches/@10/reset": 0
-  "switches/@11/reset": 0
+  "switches/@11/reset": 1
   "switches/@12/reset": 0
 
   # 保留万象方案布局与辅助码规则（支持 /zrm、/flypy、/mspy、/pinyin、/jjf、/zjf 等指令切换）
@@ -23,13 +27,13 @@ patch:
     __patch:
       - wanxiang_algebra:/base/全拼
 
-  # 拼音运算与模糊音补丁
+  # 拼音运算与常见拼写容错
   "speller/algebra/+":
     - "derive/([dtngkhrzcs])o(u|ng)$/$1o/"
     - "derive/ong$/on/"
     - "derive/uen$/un/"
 
-  # 翻页与按键绑定 (WeaselTune 完整覆写并关闭 import_preset，彻底清除默认 -/= 等未勾选翻页键)
+  # 翻页与按键绑定（默认不劫持逗号/句号与减号/等号翻页，关闭易误触的注释切换热键，保留 Ctrl+J/K/P/L 手动调序置顶）
   "key_binder/import_preset": ~
   "key_binder/bindings":
     - { when: "composing", accept: "Control+k", toggle: "xxxxx" }
@@ -49,31 +53,20 @@ patch:
     - { when: "composing", accept: "KP_Subtract", send: "minus" }
     - { when: "composing", accept: "KP_Divide", send: "slash" }
     - { when: "composing", accept: "KP_Enter", send: "Return" }
-    - { when: "always", accept: "Control+Shift+3", toggle: "ascii_punct" }
-    - { when: "always", accept: "Control+Shift+numbersign", toggle: "ascii_punct" }
-    - { when: "always", accept: "Control+Shift+4", toggle: "s2t" }
-    - { when: "always", accept: "Control+Shift+dollar", toggle: "s2t" }
     - { when: "composing", accept: "Alt+Left", send: "Shift+Left" }
     - { when: "composing", accept: "Alt+Right", send: "Shift+Right" }
-    - { when: "composing", accept: "Control+w", send: "Control+BackSpace" }
-    - { when: "has_menu", accept: "Control+e", toggle: "english_chinese" }
-    - { when: "has_menu", accept: "Control+a", toggle: "tone_hint" }
-    - { when: "has_menu", accept: "Control+s", toggle: "tone_display" }
-    - { when: "has_menu", accept: "Control+t", toggle: "super_tips" }
-    - { when: "has_menu", accept: "Control+g", toggle: "charset_filter" }
-    - { when: "composing", accept: "Control+g", toggle: "charset_filter" }
     - { when: "always", accept: "Shift+space", select: ".next" }
-    - { when: "has_menu", accept: "Tab", send: "Control+Right" }
-    - { when: "composing", accept: "Tab", send: "Control+Right" }
   "translator/enable_user_dict": true
+  "engine/processors/@before 1": "lua_processor@*wanxiang.force_chinese"
+  "engine/processors/@before 12": "lua_processor@*wanxiang.ascii_symbol_keep"
 
   # 无启用的外挂自定义词库
   "translator/packs": []
 
-  # 默认不启用 Octagram 语言模型（在 WeaselTune 中勾选开启时按需下载并部署）
+  # 默认不启用 Octagram 语言模型（在 LemonRime 中勾选开启时按需下载并部署）
   "grammar/language": ~
 
-  # 万象高级模块定制参数
+  # 万象高级模块定制参数（默认关闭易干扰的快捷指令、自动补全、斜杠菜单、混输空格与 Ctrl+数字拦截）
   "key_binder/shijian_keys": []
   "recognizer/patterns/calculator": ""
   "recognizer/patterns/number": ""
@@ -81,4 +74,19 @@ patch:
   "wanxiang_reverse/prefix": ""
   "recognizer/patterns/wanxiang_reverse": ""
   "paired_symbols/trigger": ""
-  "engine/processors/@before 1": "lua_processor@*wanxiang.force_chinese"
+  "translator/enable_completion": false
+  "wanxiang_english/enable_completion": false
+  "wanxiang_mixedcode/enable_completion": false
+  "wanxiang_english/english_spacing": "off"
+  "speller/alphabet": "zyxwvutsrqponmlkjihgfedcbaZYXWVUTSRQPONMLKJIHGFEDCBA1234567890`;\\"
+  "speller/initials": "zyxwvutsrqponmlkjihgfedcbaZYXWVUTSRQPONMLKJIHGFEDCBA"
+  "recognizer/patterns/punct": ""
+  "recognizer/patterns/super_sym": ""
+  "recognizer/patterns/super_emoji": ""
+  "recognizer/patterns/super_sym_pre": ""
+  "recognizer/patterns/super_emoji_pre": ""
+  "recognizer/patterns/htj": ""
+  "recognizer/patterns/sjc": ""
+  "partial_commit/control_digits": false
+  "recognizer/patterns/url": ""
+  "recognizer/patterns/email": ""

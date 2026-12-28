@@ -1,6 +1,6 @@
 import React from 'react';
 import { WanxiangAdvancedConfig } from '../types';
-import { Terminal, Sliders } from 'lucide-react';
+import { Terminal } from 'lucide-react';
 
 interface WanxiangQuickCmdsCardProps {
   value: WanxiangAdvancedConfig;
@@ -100,148 +100,16 @@ export const WanxiangQuickCmdsCard: React.FC<WanxiangQuickCmdsCardProps> = ({ va
     },
   ];
 
-  const engineToggles: Array<{
-    key: keyof WanxiangAdvancedConfig;
-    title: string;
-    desc: string;
-    checked: boolean;
-  }> = [
-    {
-      key: 'enable_completion',
-      title: '中文拼音字母补全联想',
-      desc: '关闭后不再根据未打完的拼音自动猜测后续音节与长词（translator/enable_completion）',
-      checked: value.enable_completion ?? true,
-    },
-    {
-      key: 'english_completion',
-      title: '英文 / 混输前缀联想',
-      desc: '关闭后打 em 等拼音不再弹出一长串 emoji / emote / emotion 英文单词补全',
-      checked: value.english_completion ?? true,
-    },
-    {
-      key: 'slash_symbols_enabled',
-      title: '斜杠 / 符号表与特殊指令',
-      desc: '关闭后按 / 直接上屏字符 /，不再触发 /ebq、/sym、/zrm 等万象斜杠菜单',
-      checked: value.slash_symbols_enabled ?? true,
-    },
-    {
-      key: 'partial_commit_enabled',
-      title: 'Ctrl + 1~0 局部上屏',
-      desc: '关闭后禁用 Ctrl+数字 截取前 N 字上屏，避免与浏览器 / IDE 切标签页快捷键冲突',
-      checked: value.partial_commit_enabled ?? true,
-    },
-    {
-      key: 'auto_phrase_enabled',
-      title: '无感自动造词',
-      desc: '关闭后不再按段自动学习并拼接新词（translator/core_word_length: 0），保持词库纯净',
-      checked: value.auto_phrase_enabled ?? true,
-    },
-    {
-      key: 'url_email_recognizer_enabled',
-      title: '网址 / 邮箱直通识别',
-      desc: '关闭后输入 www.、https: 或 @ 时不再进入特殊直通编码状态',
-      checked: value.url_email_recognizer_enabled ?? true,
-    },
-  ];
-
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-      {/* 万象底层输入特性开关（7 项） */}
-      <div className="glass-panel" style={{ padding: '20px', borderRadius: '8px' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '4px' }}>
-          <Sliders size={17} color="var(--accent)" />
-          <span style={{ fontSize: '15px', fontWeight: 700, color: 'var(--text-main)' }}>
-            万象底层输入特性开关
-          </span>
-        </div>
-        <div style={{ fontSize: '12px', color: 'var(--text-muted)', marginBottom: '14px' }}>
-          精准屏蔽万象默认开启的自动补全、斜杠符号、混输空格或快捷键拦截（保存并重新部署后生效）。
-        </div>
-
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '8px', marginBottom: '10px' }}>
-          {engineToggles.map((item) => (
-            <div
-              key={item.key}
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                gap: '12px',
-                padding: '10px 12px',
-                borderRadius: '6px',
-                backgroundColor: item.checked ? 'var(--bg-tertiary)' : 'var(--accent-glow)',
-                border: item.checked ? '1px solid var(--border)' : '1px solid var(--border-accent)',
-              }}
-            >
-              <div style={{ minWidth: 0, flex: 1 }}>
-                <div style={{ fontSize: '13px', fontWeight: 600, color: 'var(--text-main)' }}>{item.title}</div>
-                <div style={{ fontSize: '11.5px', color: 'var(--text-dim)', marginTop: '2px', lineHeight: 1.45 }}>{item.desc}</div>
-              </div>
-              <label className="toggle-switch" style={{ flexShrink: 0 }}>
-                <input
-                  type="checkbox"
-                  checked={item.checked}
-                  onChange={(e) => update({ [item.key]: e.target.checked } as Partial<WanxiangAdvancedConfig>)}
-                />
-                <span className="slider"></span>
-              </label>
-            </div>
-          ))}
-        </div>
-
-        {/* 第 7 项：中英混输自动加空格模式 */}
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            gap: '12px',
-            padding: '10px 12px',
-            borderRadius: '6px',
-            backgroundColor: 'var(--bg-tertiary)',
-            border: '1px solid var(--border)',
-          }}
-        >
-          <div style={{ minWidth: 0, flex: 1 }}>
-            <div style={{ fontSize: '13px', fontWeight: 600, color: 'var(--text-main)' }}>
-              中英混输自动加空格（english_spacing）
-            </div>
-            <div style={{ fontSize: '11.5px', color: 'var(--text-dim)', marginTop: '2px' }}>
-              控制连续输入英文单词时是否自动插入空格；设为「关闭」可彻底取消自动补空格
-            </div>
-          </div>
-          <select
-            value={value.english_spacing ?? 'smart'}
-            onChange={(e) => update({ english_spacing: e.target.value })}
-            style={{
-              padding: '6px 10px',
-              borderRadius: '5px',
-              fontSize: '12.5px',
-              backgroundColor: 'var(--bg-elevated)',
-              color: 'var(--text-main)',
-              border: '1px solid var(--border)',
-              cursor: 'pointer',
-              flexShrink: 0,
-            }}
-          >
-            <option value="smart">智能模式（默认）</option>
-            <option value="off">关闭（不自动加空格）</option>
-            <option value="before">总是前加空格</option>
-            <option value="after">总是后加空格</option>
-          </select>
-        </div>
-      </div>
-
-      {/* 快捷指令开关与自定义触发键 */}
-      <div className="glass-panel" style={{ padding: '20px', borderRadius: '8px' }}>
+    <div className="glass-panel" style={{ padding: '20px', borderRadius: '8px' }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '4px' }}>
         <Terminal size={17} color="var(--accent)" />
         <span style={{ fontSize: '15px', fontWeight: 700, color: 'var(--text-main)' }}>
-          快捷指令开关与自定义触发键
+          快捷指令开关与触发前缀
         </span>
       </div>
       <div style={{ fontSize: '12px', color: 'var(--text-muted)', marginBottom: '14px' }}>
-        可单独开启/关闭万象内置快捷指令，并自定义引导前缀（保存并重新部署后生效）。
+        按需开启日期、计算器、拆字反查等快捷指令；默认全部关闭以防误触（保存并重新部署后生效）。
       </div>
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
@@ -293,7 +161,6 @@ export const WanxiangQuickCmdsCard: React.FC<WanxiangQuickCmdsCardProps> = ({ va
             </div>
           </div>
         ))}
-      </div>
       </div>
     </div>
   );

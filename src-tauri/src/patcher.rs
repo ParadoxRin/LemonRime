@@ -447,7 +447,7 @@ impl Default for RimeIceToggles {
             super_tips: false,
             charset_filter: true,
             abbrev: true,
-            user_predict_mode: 0,
+            user_predict_mode: 1,
             enable_grammar: false,
             grammar_model: String::new(),
             grammar_collocation_max_length: 6,
@@ -1910,6 +1910,8 @@ pub struct WanxiangAdvancedConfig {
     pub auto_phrase_enabled: Option<bool>,
     #[serde(default)]
     pub url_email_recognizer_enabled: Option<bool>,
+    #[serde(default)]
+    pub ascii_symbol_keep_english: Option<bool>,
     /// 万象其余高级模块 YAML 覆写映射（覆盖 paired_symbols, quick_symbol_text, super_comment,
     /// super_sequence, partial_commit, super_processor, tone_preedit, wanxiang_mixedcode,
     /// wanxiang_lookup, recognizer, editor, navigator）
@@ -6440,6 +6442,11 @@ fn load_wanxiang_advanced_config(user_dir: &str) -> WanxiangAdvancedConfig {
             adv.url_email_recognizer_enabled = Some(false);
         }
     }
+    if let Some(s) = lookup_yaml_flat_or_path(patch, "engine/processors/@before 12", &["engine", "processors", "@before 12"]).and_then(|v| v.as_str()) {
+        if s.contains("ascii_symbol_keep") {
+            adv.ascii_symbol_keep_english = Some(true);
+        }
+    }
 
     for &m in WANXIANG_EXTRA_MODULES {
         if let Some(mv) = patch.get(m) {
@@ -8019,6 +8026,14 @@ pub fn save_unified_config(user_dir: &str, config: UnifiedFullConfig) -> Result<
                 let _ = fs::create_dir_all(&lua_wx_dir);
                 let _ = fs::write(lua_wx_dir.join("force_chinese.lua"), FORCE_CHINESE_LUA);
                 wx_yaml.push_str("  \"engine/processors/@before 1\": \"lua_processor@*wanxiang.force_chinese\"\n");
+            }
+            // 半角符号保留英文上屏拦截器（仿微软拼音：- / @ # % & * + = | 保留已输入拼音为英文）
+            if config.wanxiang_advanced.ascii_symbol_keep_english == Some(true) {
+                const ASCII_SYMBOL_KEEP_LUA: &str = include_str!("../../extras/win11-wanxiang/lua/wanxiang/ascii_symbol_keep.lua");
+                let lua_wx_dir = u_path.join("lua").join("wanxiang");
+                let _ = fs::create_dir_all(&lua_wx_dir);
+                let _ = fs::write(lua_wx_dir.join("ascii_symbol_keep.lua"), ASCII_SYMBOL_KEEP_LUA);
+                wx_yaml.push_str("  \"engine/processors/@before 12\": \"lua_processor@*wanxiang.ascii_symbol_keep\"\n");
             }
             append_sorting_and_pin_patch(&mut wx_yaml, &config.rime_ice_toggles, false, false);
 
