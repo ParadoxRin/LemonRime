@@ -1,8 +1,8 @@
-﻿; Inno Setup 6 Script - LemonRime (Rime Wanxiang Win11 Custom v1.3.2)
+﻿; Inno Setup 6 Script - LemonRime (Rime Wanxiang Win11 Custom v1.3.3)
 ; 全部采用相对本脚本目录（SourcePath）的路径，clone 仓库后即可直接编译，无需硬编码个人目录
 #define MyAppName "LemonRime"
 #define MyAppShortName "LemonRime"
-#define MyAppVersion "1.3.2"
+#define MyAppVersion "1.3.3"
 #define MyAppPublisher "ParadoxRin"
 #define MyAppExeName "LemonRime.exe"
 #define RepoRoot SourcePath + "\..\.."
@@ -36,12 +36,19 @@ Name: "default"; MessagesFile: "compiler:Default.isl"
 
 [Tasks]
 Name: "desktopicon"; Description: "创建 LemonRime 配置中心桌面快捷方式"; GroupDescription: "附加任务:"
+Name: "cleaninstall"; Description: "全新安装（覆盖现有个人配置并清理旧开关缓存，重置为 LemonRime 无感默认设置）"; GroupDescription: "安装模式:"; Flags: unchecked
 
 [InstallDelete]
 ; 从旧版 WeaselTune 覆盖升级时自动清理旧可执行文件与旧快捷方式，避免新旧残留混装
 Type: files; Name: "{app}\WeaselTune.exe"
 Type: files; Name: "{autodesktop}\WeaselTune.lnk"
 Type: filesandordirs; Name: "{commonprograms}\WeaselTune"
+; 勾选「全新安装」时，清理旧个人补丁、状态记忆与编译缓存，确保出厂无感默认设置 100% 干净生效
+Type: files; Name: "{userappdata}\Rime\*.custom.yaml"; Tasks: cleaninstall
+Type: files; Name: "{userappdata}\Rime\user.yaml"; Tasks: cleaninstall
+Type: files; Name: "{userappdata}\Rime\build\default.yaml"; Tasks: cleaninstall
+Type: files; Name: "{userappdata}\Rime\build\weasel.yaml"; Tasks: cleaninstall
+Type: files; Name: "{userappdata}\Rime\build\wanxiang.schema.yaml"; Tasks: cleaninstall
 
 [Files]
 ; 1. 定制控制面板、图标与部署/卸载脚本
@@ -56,8 +63,9 @@ Source: "{#StagingDir}\weasel-0.18.0.0-installer.exe"; DestDir: "{tmp}"; Flags: 
 ; 3. 万象拼音方案、最新词库、Lua 脚本、现代任务栏图标（覆盖更新）
 ; （Octagram 语法语言模型已改为在 LemonRime 中按需下载，不再打包进安装程序）
 Source: "{#StagingDir}\rime-user\*"; DestDir: "{userappdata}\Rime"; Excludes: "*.custom.yaml,custom_phrase.dict.yaml"; Flags: ignoreversion recursesubdirs createallsubdirs
-; 4. 用户自定义补丁与短语：全新安装时写入 Win11 万象默认配置，覆盖升级时完整保留用户个人设置
-Source: "{#StagingDir}\rime-user\*.custom.yaml"; DestDir: "{userappdata}\Rime"; Flags: onlyifdoesntexist
+; 4. 用户自定义补丁与短语：默认升级保留个人设置；勾选「全新安装」时覆盖写入最新 LemonRime 无感默认配置
+Source: "{#StagingDir}\rime-user\*.custom.yaml"; DestDir: "{userappdata}\Rime"; Flags: onlyifdoesntexist; Tasks: not cleaninstall
+Source: "{#StagingDir}\rime-user\*.custom.yaml"; DestDir: "{userappdata}\Rime"; Flags: ignoreversion; Tasks: cleaninstall
 Source: "{#StagingDir}\rime-user\custom_phrase.dict.yaml"; DestDir: "{userappdata}\Rime"; Flags: onlyifdoesntexist
 
 [Icons]

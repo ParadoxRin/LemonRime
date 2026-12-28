@@ -165,6 +165,41 @@ pub fn list_snapshots(user_dir: &str) -> Vec<BackupSnapshot> {
     list
 }
 
+pub fn delete_snapshot(user_dir: &str, snapshot_id: &str) -> Result<String, String> {
+    let trimmed = snapshot_id.trim();
+    if trimmed.is_empty()
+        || trimmed.contains('/')
+        || trimmed.contains('\\')
+        || trimmed.contains("..")
+    {
+        return Err("非法的快照名称".to_string());
+    }
+    let backups_dir = get_backups_dir(user_dir);
+    let target_dir = backups_dir.join(trimmed);
+    if !target_dir.exists() || !target_dir.is_dir() {
+        return Err(format!("未找到备份快照: {}", trimmed));
+    }
+    fs::remove_dir_all(&target_dir).map_err(|e| format!("删除快照失败: {}", e))?;
+    Ok(format!("已删除快照 {}", trimmed))
+}
+
+pub fn clear_all_snapshots(user_dir: &str) -> Result<usize, String> {
+    let backups_dir = get_backups_dir(user_dir);
+    if !backups_dir.exists() {
+        return Ok(0);
+    }
+    let mut removed = 0usize;
+    let entries = fs::read_dir(&backups_dir).map_err(|e| format!("读取备份目录失败: {}", e))?;
+    for entry in entries.flatten() {
+        let path = entry.path();
+        if path.is_dir() {
+            fs::remove_dir_all(&path).map_err(|e| format!("删除快照失败: {}", e))?;
+            removed += 1;
+        }
+    }
+    Ok(removed)
+}
+
 pub fn restore_snapshot(user_dir: &str, snapshot_id: &str) -> Result<String, String> {
     let snapshot_dir = get_backups_dir(user_dir).join(snapshot_id);
     if !snapshot_dir.exists() {

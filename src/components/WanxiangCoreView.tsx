@@ -325,12 +325,12 @@ export const WanxiangCoreView: React.FC<WanxiangCoreViewProps> = ({
     {
       key: 'chinese_english',
       title: '英文候选显示中文释义',
-      desc: '打英文单词时在候选旁附带中文翻译（追求清爽建议关闭）',
+      desc: '打英文单词时在候选旁附带中文翻译',
     },
     {
       key: 'spelling_hints',
       title: '汉字候选旁显示拼音声调',
-      desc: '在汉字候选词右侧标注带声调的拼音（追求清爽建议关闭）',
+      desc: '在汉字候选词右侧标注带声调的拼音',
     },
     {
       key: 'tone_display',
@@ -340,7 +340,7 @@ export const WanxiangCoreView: React.FC<WanxiangCoreViewProps> = ({
     {
       key: 'super_tips',
       title: '候选旁显示辅助提示',
-      desc: '在候选旁展示错音纠正、符号说明等辅助提示（追求清爽建议关闭）',
+      desc: '在候选旁展示错音纠正、符号说明等辅助提示',
     },
     {
       key: 'traditionalization',
@@ -378,14 +378,11 @@ export const WanxiangCoreView: React.FC<WanxiangCoreViewProps> = ({
     <div style={{ display: 'flex', flexDirection: 'column', gap: '16px', paddingBottom: '28px' }}>
       {/* 1. 选词排序与自学习 */}
       <div className="glass-panel" style={{ padding: '20px', borderRadius: '8px' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '4px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '12px' }}>
           <Cpu size={17} color="var(--accent)" />
           <span style={{ fontSize: '15px', fontWeight: 700, color: 'var(--text-main)' }}>
             1. 选词排序与自学习
           </span>
-        </div>
-        <div style={{ fontSize: '12px', color: 'var(--text-muted)', marginBottom: '14px' }}>
-          控制输入法怎么记住你的常用词、自动调整候选顺位以及整句组词准确度。
         </div>
 
         <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
@@ -613,14 +610,11 @@ export const WanxiangCoreView: React.FC<WanxiangCoreViewProps> = ({
 
       {/* 2. 输入联想与防干扰 */}
       <div className="glass-panel" style={{ padding: '20px', borderRadius: '8px' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '4px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '12px' }}>
           <ShieldCheck size={17} color="var(--accent)" />
           <span style={{ fontSize: '15px', fontWeight: 700, color: 'var(--text-main)' }}>
             2. 输入联想与防干扰
           </span>
-        </div>
-        <div style={{ fontSize: '12px', color: 'var(--text-muted)', marginBottom: '12px' }}>
-          关闭容易误触或影响打字节奏的自动联想、斜杠菜单、混输空格与快捷键拦截，获得更安静的无感体验。
         </div>
 
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(290px, 1fr))', gap: '10px', marginBottom: '10px' }}>
@@ -698,14 +692,11 @@ export const WanxiangCoreView: React.FC<WanxiangCoreViewProps> = ({
 
       {/* 3. 候选显示与输出格式 */}
       <div className="glass-panel" style={{ padding: '20px', borderRadius: '8px' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '4px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '12px' }}>
           <SlidersHorizontal size={17} color="var(--accent)" />
           <span style={{ fontSize: '15px', fontWeight: 700, color: 'var(--text-main)' }}>
             3. 候选显示与输出格式
           </span>
-        </div>
-        <div style={{ fontSize: '12px', color: 'var(--text-muted)', marginBottom: '12px' }}>
-          控制候选框里是否附带 Emoji、拼音注释、翻译提示，以及默认输出的简繁、字集和标点格式。
         </div>
 
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '10px' }}>

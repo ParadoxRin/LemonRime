@@ -1202,6 +1202,34 @@ export function App() {
                   snapshots={snapshots}
                   onRestore={handleRestoreSnapshot}
                   onCreateBackup={handleCreateSnapshot}
+                  onDeleteSnapshot={async (snapshotId) => {
+                    if (!env) return;
+                    try {
+                      const msg = await invoke<string>('delete_backup_snapshot', {
+                        userDir: env.rime_user_dir,
+                        snapshotId,
+                      });
+                      const snaps = await invoke<BackupSnapshot[]>('list_backup_snapshots', {
+                        userDir: env.rime_user_dir,
+                      });
+                      setSnapshots(snaps);
+                      showToast(msg, 'success');
+                    } catch (err: any) {
+                      showToast(`删除快照失败: ${err}`, 'error');
+                    }
+                  }}
+                  onClearAllSnapshots={async () => {
+                    if (!env) return;
+                    try {
+                      const count = await invoke<number>('clear_backup_snapshots', {
+                        userDir: env.rime_user_dir,
+                      });
+                      setSnapshots([]);
+                      showToast(`已清空 ${count} 个历史备份快照`, 'success');
+                    } catch (err: any) {
+                      showToast(`清空快照失败: ${err}`, 'error');
+                    }
+                  }}
                   onFetchDiff={handleFetchDiff}
                   onBundleImported={async () => {
                     await loadInitialData();

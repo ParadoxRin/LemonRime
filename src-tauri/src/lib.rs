@@ -258,6 +258,16 @@ fn list_backup_snapshots(user_dir: String) -> Vec<BackupSnapshot> {
 }
 
 #[tauri::command]
+fn delete_backup_snapshot(user_dir: String, snapshot_id: String) -> Result<String, String> {
+    backup::delete_snapshot(&user_dir, &snapshot_id)
+}
+
+#[tauri::command]
+fn clear_backup_snapshots(user_dir: String) -> Result<usize, String> {
+    backup::clear_all_snapshots(&user_dir)
+}
+
+#[tauri::command]
 async fn restore_backup_snapshot(
     user_dir: String,
     snapshot_id: String,
@@ -546,6 +556,8 @@ pub fn run() {
             get_custom_phrases,
             save_phrases,
             list_backup_snapshots,
+            delete_backup_snapshot,
+            clear_backup_snapshots,
             restore_backup_snapshot,
             get_snapshot_diff,
             create_manual_backup,

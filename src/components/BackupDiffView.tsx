@@ -1,6 +1,6 @@
 import React, { useState, useMemo } from 'react';
 import { BackupSnapshot, DiffItem } from '../types';
-import { fluentAlert } from './FluentDialogHost';
+import { fluentAlert, fluentConfirm } from './FluentDialogHost';
 import {
   History,
   RotateCcw,
@@ -16,6 +16,7 @@ import {
   Download,
   Upload,
   Package,
+  Trash2,
 } from 'lucide-react';
 import { invoke } from '@tauri-apps/api/core';
 
@@ -23,6 +24,8 @@ interface BackupDiffViewProps {
   snapshots: BackupSnapshot[];
   onRestore: (snapshotId: string) => void;
   onCreateBackup: (note: string) => void;
+  onDeleteSnapshot: (snapshotId: string) => Promise<void>;
+  onClearAllSnapshots: () => Promise<void>;
   onFetchDiff: (snapshotId: string) => Promise<DiffItem[]>;
   onBundleImported?: () => Promise<void>;
   restoring: boolean;
@@ -184,6 +187,8 @@ export const BackupDiffView: React.FC<BackupDiffViewProps> = ({
   snapshots,
   onRestore,
   onCreateBackup,
+  onDeleteSnapshot,
+  onClearAllSnapshots,
   onFetchDiff,
   onBundleImported,
   restoring,
@@ -262,6 +267,38 @@ export const BackupDiffView: React.FC<BackupDiffViewProps> = ({
   const handleCreate = () => {
     onCreateBackup(customNote);
     setCustomNote('');
+  };
+
+  const handleDeleteOne = async (e: React.MouseEvent, id: string) => {
+    e.stopPropagation();
+    const ok = await fluentConfirm({
+      title: '删除历史快照',
+      message: `确定要永久删除备份快照「${id}」吗？\n\n删除后无法恢复。`,
+      confirmText: '确认删除',
+      cancelText: '取消',
+      tone: 'danger',
+    });
+    if (!ok) return;
+    await onDeleteSnapshot(id);
+    if (selectedSnapshot === id) {
+      setSelectedSnapshot(null);
+      setDiffItems([]);
+    }
+  };
+
+  const handleClearAll = async () => {
+    if (snapshots.length === 0) return;
+    const ok = await fluentConfirm({
+      title: '清空全部历史快照',
+      message: `确定要永久删除全部 ${snapshots.length} 个本地历史备份快照吗？\n\n此操作不会影响当前正在使用的输入法配置。`,
+      confirmText: '全部清空',
+      cancelText: '取消',
+      tone: 'danger',
+    });
+    if (!ok) return;
+    await onClearAllSnapshots();
+    setSelectedSnapshot(null);
+    setDiffItems([]);
   };
 
   const handleOpenFolder = async () => {
@@ -529,8 +566,32 @@ export const BackupDiffView: React.FC<BackupDiffViewProps> = ({
               gap: '8px',
             }}
           >
-            <div style={{ fontSize: '12px', fontWeight: 800, color: '#94a3b8', padding: '4px 6px' }}>
-              历史备份列表 ({snapshots.length})
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '4px 6px' }}>
+              <span style={{ fontSize: '12px', fontWeight: 800, color: '#94a3b8' }}>
+                历史备份列表 ({snapshots.length})
+              </span>
+              {snapshots.length > 0 && (
+                <button
+                  type="button"
+                  onClick={handleClearAll}
+                  title="清空全部历史快照"
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '4px',
+                    padding: '3px 8px',
+                    borderRadius: '5px',
+                    border: '1px solid rgba(244, 63, 94, 0.35)',
+                    backgroundColor: 'rgba(244, 63, 94, 0.1)',
+                    color: '#f43f5e',
+                    fontSize: '11px',
+                    fontWeight: 600,
+                    cursor: 'pointer',
+                  }}
+                >
+                  <Trash2 size={11} /> 清空全部
+                </button>
+              )}
             </div>
             {snapshots.map((s) => {
               const isSelected = selectedSnapshot === s.id;
@@ -550,11 +611,43 @@ export const BackupDiffView: React.FC<BackupDiffViewProps> = ({
                     transition: 'all 0.15s ease',
                   }}
                 >
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                    <span style={{ fontSize: '13px', fontWeight: 700, color: isSelected ? '#f43f5e' : 'var(--text-main)' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
+                    <span
+                      title={s.folder_name}
+                      style={{
+                        fontSize: '13px',
+                        fontWeight: 700,
+                        color: isSelected ? '#f43f5e' : 'var(--text-main)',
+                        minWidth: 0,
+                        flex: 1,
+                        overflow: 'hidden',
+                        textOverflow: 'ellipsis',
+                        whiteSpace: 'nowrap',
+                      }}
+                    >
                       {s.folder_name}
                     </span>
-                    <Eye size={15} color={isSelected ? '#f43f5e' : '#94a3b8'} />
+                    <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', flexShrink: 0 }}>
+                      <Eye size={14} color={isSelected ? '#f43f5e' : '#94a3b8'} />
+                      <button
+                        type="button"
+                        onClick={(e) => handleDeleteOne(e, s.id)}
+                        title={`删除快照 ${s.folder_name}`}
+                        style={{
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          background: 'none',
+                          border: 'none',
+                          padding: '2px',
+                          borderRadius: '4px',
+                          color: '#94a3b8',
+                          cursor: 'pointer',
+                        }}
+                      >
+                        <Trash2 size={13} color="#f43f5e" />
+                      </button>
+                    </div>
                   </div>
                   <div style={{ fontSize: '12px', color: '#94a3b8' }}>
                     包含 {s.files.length} 个配置文件
