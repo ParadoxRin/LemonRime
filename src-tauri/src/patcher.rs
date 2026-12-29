@@ -8050,10 +8050,9 @@ pub fn save_unified_config(user_dir: &str, config: UnifiedFullConfig) -> Result<
             if let Some(idx) = resolve_switch_index_for_schema(user_dir, wx_id, "ascii_punct") {
                 resets.insert(idx, if config.rime_ice_toggles.ascii_punct { 1 } else { 0 });
             }
-            // 声调选项组: reset 1 为 tone_display (有声调), reset 2 为 full_pinyin (无声调)
+            // 编码区固定使用 raw_input (reset: 0)，彻底禁用 full_pinyin/tone_display 改写按键字母
             if let Some(idx) = resolve_switch_index_for_schema(user_dir, wx_id, "tone_display") {
-                let td_num = if config.rime_ice_toggles.tone_display { 1 } else { 2 };
-                resets.insert(idx, td_num);
+                resets.insert(idx, 0);
             }
             if config.key_bindings.force_chinese_mode {
                 if let Some(idx) = resolve_switch_index_for_schema(user_dir, wx_id, "ascii_mode") {

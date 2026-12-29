@@ -5,7 +5,7 @@ patch:
   "translator/always_show_comments": true
   # 原生状态重置补丁 (switches)
   # @0 ascii_mode=0(中文) @1 ascii_punct=0(中标) @2 full_shape=0(半角) @3 emoji=0(关)
-  # @4 english_chinese=0(关) @5 user_predict=1(静默上下文调频) @6 preedit=2(无声调全拼)
+  # @4 english_chinese=0(关) @5 user_predict=1(静默上下文调频) @6 preedit=0(原编码不改写)
   # @7 s2s=0(简体) @8 abbrev=1(简码开) @9 comment_off=0(注释关) @10 super_tips=0(关)
   # @11 charset_filter=1(过滤生僻字·仅8105常用字) @12 char_priority=0(词组优先)
   "switches/@0/reset": 0
@@ -14,7 +14,7 @@ patch:
   "switches/@3/reset": 0
   "switches/@4/reset": 0
   "switches/@5/reset": 1
-  "switches/@6/reset": 2
+  "switches/@6/reset": 0
   "switches/@7/reset": 0
   "switches/@8/reset": 1
   "switches/@9/reset": 0

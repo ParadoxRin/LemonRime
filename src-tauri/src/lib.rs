@@ -3,9 +3,7 @@ pub mod deployer;
 pub mod backup;
 pub mod patcher;
 pub mod phrases;
-pub mod sync;
 pub mod schema_store;
-pub mod updater;
 
 use detector::{inspect_environment, EnvironmentStatus};
 use deployer::{trigger_deploy, DeployResult};
@@ -91,7 +89,7 @@ fn get_full_config(user_dir: String) -> UnifiedFullConfig {
 #[tauri::command]
 async fn save_config_and_deploy(
     user_dir: String,
-    mut config: UnifiedFullConfig,
+    config: UnifiedFullConfig,
     auto_deploy: bool,
     only_weasel: Option<bool>,
 ) -> Result<DeployResult, String> {
@@ -105,15 +103,6 @@ async fn save_config_and_deploy(
             // 仅保存 weasel.custom.yaml（皮肤/字体/布局/专属应用规则），不重写 default.custom.yaml 或任何方案 *.custom.yaml
             save_weasel_config(&user_dir, &config)?;
         } else {
-            // 关键保护：打字统计的开关由 StatsView 独立管理。
-            // 如果当前磁盘上已经开启了打字统计（lua_file 存在且补丁已注入），
-            // 而前端传入的 config.rime_ice_toggles.enable_typing_stats 因未同步仍为 false，
-            // 则保留已开启状态，防止保存外观/按键等常规配置时意外将打字统计滤镜抹除！
-            let current_disk = load_unified_config(&user_dir);
-            if current_disk.rime_ice_toggles.enable_typing_stats && !config.rime_ice_toggles.enable_typing_stats {
-                config.rime_ice_toggles.enable_typing_stats = true;
-            }
-
             // 2. 安全写入 patch 补丁文件
             save_unified_config(&user_dir, config)?;
         }
@@ -232,7 +221,6 @@ async fn reset_to_win11_defaults(user_dir: String) -> Result<DeployResult, Strin
         patcher::prepare_clean_deploy_state(&user_dir);
         let deploy_res = trigger_deploy(None);
         deployer::start_weasel_server();
-        let _ = deployer::force_restart_weasel_server();
         Ok(DeployResult {
             success: deploy_res.success,
             message: if deploy_res.success {
@@ -588,7 +576,6 @@ pub fn run() {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::sync::{read_installation_sync_config, save_installation_sync_config, RimeSyncConfig};
 
     #[test]
     fn test_environment_detection() {
@@ -673,29 +660,6 @@ mod tests {
         // 修改文字颜色
         cool_breeze.text_color = "#00FF00".to_string();
         assert!(is_scheme_modified(&cool_breeze, &defaults));
-    }
-
-    #[test]
-    fn test_sync_config_read_write() {
-        let temp_dir = std::env::temp_dir().join("weaseltune_test_sync");
-        let _ = std::fs::create_dir_all(&temp_dir);
-        let u_str = temp_dir.to_str().unwrap();
-
-        let initial_cfg = read_installation_sync_config(u_str);
-        assert_eq!(initial_cfg.installation_id, "");
-        assert_eq!(initial_cfg.sync_dir, "");
-
-        let new_cfg = RimeSyncConfig {
-            installation_id: "PC-Work".to_string(),
-            sync_dir: "D:\\RimeSync".to_string(),
-        };
-        assert!(save_installation_sync_config(u_str, &new_cfg).is_ok());
-
-        let loaded = read_installation_sync_config(u_str);
-        assert_eq!(loaded.installation_id, "PC-Work");
-        assert_eq!(loaded.sync_dir, "D:\\RimeSync");
-
-        let _ = std::fs::remove_dir_all(&temp_dir);
     }
 
     #[test]
@@ -1526,36 +1490,6 @@ GPT模型\tgpt mo xing\t100
         assert!(mint_custom.contains("\"engine/translators/@before 1\": lua_translator@*custom.jt_zt_date"));
 
         let _ = std::fs::remove_dir_all(&temp_dir);
-    }
-
-    #[test]
-    fn test_app_self_updater_helpers() {
-        let sha_txt = "\u{feff}ABCDEF0123456789ABCDEF0123456789ABCDEF0123456789ABCDEF0123456789  WeaselTune.exe\r\n\
-                       1111111111111111111111111111111111111111111111111111111111111111  WeaselTune-windows-x64-portable.zip\r\n";
-        assert_eq!(
-            updater::parse_sha256_for_file(sha_txt, "WeaselTune.exe"),
-            Some("abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789".to_string())
-        );
-        assert_eq!(updater::parse_sha256_for_file(sha_txt, "not_exist.exe"), None);
-
-        let err_403 = updater::classify_github_update_error(403);
-        assert!(err_403.contains("限流") && err_403.contains("403"));
-        let err_429 = updater::classify_github_update_error(429);
-        assert!(err_429.contains("限流") && err_429.contains("429"));
-        let err_502 = updater::classify_github_update_error(502);
-        assert!(err_502.contains("502") && !err_502.contains("限流"));
-
-        let script = updater::build_windows_self_replace_script(
-            4242,
-            std::path::Path::new("C:\\Harry's Tools\\WeaselTune.exe"),
-            std::path::Path::new("C:\\Harry's Tools\\WeaselTune.exe.new"),
-            std::path::Path::new("C:\\Harry's Tools\\WeaselTune.exe.old"),
-        );
-        assert!(script.contains("$targetPid = 4242"));
-        assert!(script.contains("C:\\Harry''s Tools\\WeaselTune.exe"));
-        assert!(script.contains("Wait-Process -Id $targetPid"));
-        assert!(script.contains("Move-Item -LiteralPath $new -Destination $cur -Force"));
-        assert!(script.contains("Start-Process -FilePath $cur"));
     }
 
     #[test]
@@ -2690,15 +2624,47 @@ style:
         assert_eq!(reloaded.wanxiang_advanced.kaomoji_max_count, Some(3));
         assert_eq!(reloaded.wanxiang_advanced.abbrev_insert_position, Some(4));
 
-        // 3. 验证本地快照单条删除、路径穿越拦截与清空全部
-        let s1 = backup::create_snapshot(u_str, Some("snap_one")).unwrap();
+        // 3. 验证本地快照备注清洗、单条删除、路径穿越拦截与清空全部
+        let s1 = backup::create_snapshot(u_str, Some("测试:皮肤/12*30?")).unwrap();
+        assert!(!s1.contains(':') && !s1.contains('/') && !s1.contains('*') && !s1.contains('?'));
         let _s2 = backup::create_snapshot(u_str, Some("snap_two")).unwrap();
         assert!(backup::delete_snapshot(u_str, "../evil").is_err(), "应拒绝路径穿越删除");
+        assert!(backup::restore_snapshot(u_str, "../evil").is_err(), "应拒绝路径穿越恢复");
+        assert!(backup::compare_diff(u_str, "../evil").is_empty(), "应拒绝路径穿越 Diff");
         backup::delete_snapshot(u_str, &s1).unwrap();
         assert_eq!(backup::list_snapshots(u_str).len(), 1);
         let cleared = backup::clear_all_snapshots(u_str).unwrap();
         assert_eq!(cleared, 1);
         assert!(backup::list_snapshots(u_str).is_empty());
+
+        // 4. 组合矩阵验证：(force_chinese_mode × ascii_symbol_keep × emoji × kaomoji_enabled) 全部 16 种组合无冲突回读
+        for fc in [false, true] {
+            for ak in [false, true] {
+                for em in [false, true] {
+                    for km in [false, true] {
+                        let mut c = patcher::load_unified_config(u_str);
+                        c.key_bindings.force_chinese_mode = fc;
+                        if fc {
+                            c.key_bindings.shift_l = "noop".to_string();
+                            c.key_bindings.shift_r = "noop".to_string();
+                            c.key_bindings.caps_lock = "noop".to_string();
+                        } else {
+                            c.key_bindings.shift_l = "inline_ascii".to_string();
+                        }
+                        c.rime_ice_toggles.emoji = em;
+                        c.wanxiang_advanced.ascii_symbol_keep_english = Some(ak);
+                        c.wanxiang_advanced.kaomoji_enabled = Some(km);
+                        patcher::save_unified_config(u_str, c).unwrap();
+
+                        let r = patcher::load_unified_config(u_str);
+                        assert_eq!(r.key_bindings.force_chinese_mode, fc, "fc={fc} ak={ak} em={em} km={km}");
+                        assert_eq!(r.wanxiang_advanced.ascii_symbol_keep_english.unwrap_or(false), ak, "fc={fc} ak={ak} em={em} km={km}");
+                        assert_eq!(r.rime_ice_toggles.emoji, em, "fc={fc} ak={ak} em={em} km={km}");
+                        assert_eq!(r.wanxiang_advanced.kaomoji_enabled.unwrap_or(false), km, "fc={fc} ak={ak} em={em} km={km}");
+                    }
+                }
+            }
+        }
 
         let _ = std::fs::remove_dir_all(&temp_dir);
     }

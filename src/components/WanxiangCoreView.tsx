@@ -333,11 +333,6 @@ export const WanxiangCoreView: React.FC<WanxiangCoreViewProps> = ({
       desc: '在汉字候选词右侧标注带声调的拼音',
     },
     {
-      key: 'tone_display',
-      title: '输入编码区显示声调',
-      desc: '打字时在上方拼音编码上实时标注声调符号（关闭则显示普通全拼）',
-    },
-    {
       key: 'super_tips',
       title: '候选旁显示辅助提示',
       desc: '在候选旁展示错音纠正、符号说明等辅助提示',

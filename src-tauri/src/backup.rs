@@ -30,6 +30,36 @@ pub fn get_backups_dir(user_dir: &str) -> PathBuf {
     PathBuf::from(user_dir).join("weaseltune_backups")
 }
 
+fn sanitize_snapshot_note(note: &str) -> String {
+    let cleaned: String = note
+        .trim()
+        .chars()
+        .map(|c| match c {
+            '\\' | '/' | ':' | '*' | '?' | '"' | '<' | '>' | '|' => '_',
+            c if c.is_control() => '_',
+            other => other,
+        })
+        .collect();
+    cleaned
+        .replace("..", "_")
+        .trim_matches(|c: char| c == '.' || c.is_whitespace())
+        .chars()
+        .take(64)
+        .collect()
+}
+
+fn validate_snapshot_id(snapshot_id: &str) -> Result<&str, String> {
+    let trimmed = snapshot_id.trim();
+    if trimmed.is_empty()
+        || trimmed.contains('/')
+        || trimmed.contains('\\')
+        || trimmed.contains("..")
+    {
+        return Err("非法的快照名称".to_string());
+    }
+    Ok(trimmed)
+}
+
 pub fn create_snapshot(user_dir: &str, note: Option<&str>) -> Result<String, String> {
     let u_path = Path::new(user_dir);
     if !u_path.exists() {
@@ -42,8 +72,8 @@ pub fn create_snapshot(user_dir: &str, note: Option<&str>) -> Result<String, Str
     }
 
     let now_str = Local::now().format("%Y%m%d_%H%M%S").to_string();
-    let folder_name = match note {
-        Some(n) if !n.trim().is_empty() => format!("{}_{}", now_str, n.trim()),
+    let folder_name = match note.map(sanitize_snapshot_note) {
+        Some(n) if !n.is_empty() => format!("{}_{}", now_str, n),
         _ => now_str.clone(),
     };
 
@@ -166,14 +196,7 @@ pub fn list_snapshots(user_dir: &str) -> Vec<BackupSnapshot> {
 }
 
 pub fn delete_snapshot(user_dir: &str, snapshot_id: &str) -> Result<String, String> {
-    let trimmed = snapshot_id.trim();
-    if trimmed.is_empty()
-        || trimmed.contains('/')
-        || trimmed.contains('\\')
-        || trimmed.contains("..")
-    {
-        return Err("非法的快照名称".to_string());
-    }
+    let trimmed = validate_snapshot_id(snapshot_id)?;
     let backups_dir = get_backups_dir(user_dir);
     let target_dir = backups_dir.join(trimmed);
     if !target_dir.exists() || !target_dir.is_dir() {
@@ -201,7 +224,8 @@ pub fn clear_all_snapshots(user_dir: &str) -> Result<usize, String> {
 }
 
 pub fn restore_snapshot(user_dir: &str, snapshot_id: &str) -> Result<String, String> {
-    let snapshot_dir = get_backups_dir(user_dir).join(snapshot_id);
+    let safe_id = validate_snapshot_id(snapshot_id)?;
+    let snapshot_dir = get_backups_dir(user_dir).join(safe_id);
     if !snapshot_dir.exists() {
         return Err("指定的备份快照不存在".to_string());
     }
@@ -286,7 +310,10 @@ pub fn restore_snapshot(user_dir: &str, snapshot_id: &str) -> Result<String, Str
 }
 
 pub fn compare_diff(user_dir: &str, snapshot_id: &str) -> Vec<DiffItem> {
-    let snapshot_dir = get_backups_dir(user_dir).join(snapshot_id);
+    let Ok(safe_id) = validate_snapshot_id(snapshot_id) else {
+        return Vec::new();
+    };
+    let snapshot_dir = get_backups_dir(user_dir).join(safe_id);
     let u_path = Path::new(user_dir);
     let mut diffs = Vec::new();
 

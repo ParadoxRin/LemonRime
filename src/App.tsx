@@ -63,6 +63,7 @@ export function App() {
   const restartMenuRef = useRef<HTMLDivElement | null>(null);
 
   const savedBaselineRef = useRef<UnifiedFullConfig | null>(null);
+  const [baselineVersion, setBaselineVersion] = useState(0);
   const envRef = useRef<EnvironmentStatus | null>(null);
   const instantTimerRef = useRef<number | null>(null);
   const pendingInstantConfigRef = useRef<UnifiedFullConfig | null>(null);
@@ -159,6 +160,7 @@ export function App() {
           style: { ...targetCfg.style, page_size: savedBaselineRef.current.style.page_size },
           preset_schemes: JSON.parse(JSON.stringify(targetCfg.preset_schemes)),
         };
+        setBaselineVersion((v) => v + 1);
       }
       showInstantSuccess();
     } catch (err: any) {
@@ -215,7 +217,7 @@ export function App() {
       list.push('自定义快捷短语');
     }
     return list;
-  }, [config, dictMountsDirty, phrasesDirty]);
+  }, [config, dictMountsDirty, phrasesDirty, baselineVersion]);
 
   useEffect(() => {
     pendingChangesRef.current = pendingChanges;
@@ -273,6 +275,7 @@ export function App() {
       });
       setConfig(cfgRes);
       savedBaselineRef.current = JSON.parse(JSON.stringify(cfgRes));
+      setBaselineVersion((v) => v + 1);
       setHasNonWeaselEdits(false);
       setPhrasesDirty(false);
       setPendingDictMounts({});
@@ -528,6 +531,8 @@ export function App() {
       });
       if (res.success && autoDeploy) {
         savedBaselineRef.current = JSON.parse(JSON.stringify(config));
+        pendingChangesRef.current = [];
+        setBaselineVersion((v) => v + 1);
         setHasNonWeaselEdits(false);
         setPhrasesDirty(false);
         setPendingDictMounts({});

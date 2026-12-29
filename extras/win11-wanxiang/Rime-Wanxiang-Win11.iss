@@ -1,8 +1,8 @@
-﻿; Inno Setup 6 Script - LemonRime (Rime Wanxiang Win11 Custom v1.4.1)
+﻿; Inno Setup 6 Script - LemonRime (Rime Wanxiang Win11 Custom v1.4.2)
 ; 全部采用相对本脚本目录（SourcePath）的路径，clone 仓库后即可直接编译，无需硬编码个人目录
 #define MyAppName "LemonRime"
 #define MyAppShortName "LemonRime"
-#define MyAppVersion "1.4.1"
+#define MyAppVersion "1.4.2"
 #define MyAppPublisher "ParadoxRin"
 #define MyAppExeName "LemonRime.exe"
 #define RepoRoot SourcePath + "\..\.."
