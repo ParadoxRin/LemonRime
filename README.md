@@ -17,7 +17,7 @@
 
 创新点：强制中文，纯事件驱动的同步回调，每次敲键前的同步兜底，完全无性能损耗和延迟；<del>除非有极端情况，奇葩软件反复写入ascii_mode = true<del>；<del>碳基小模型主动调优，拒绝JEPA时刻<del>
 
-> Windows OPENCLOSE / IME_CMODE_NATIVE 状态位乱作一团，系统组件与各类应用（密码框、终端、游戏、Electron/UWP 窗口等）随时都可能通过外部 API、InputScope 或上下文重建，CJK 输入法苦不堪言。
+> Windows OPENCLOSE / IME_CMODE_NATIVE 状态位乱作一团，系统组件与各类应用（密码框、终端、游戏、Electron/UWP 窗口等）随时都可能通过外部 API、InputScope 或上下文重建，CJK 输入法们苦不堪言。
 > 
 > LemonRime 的思路是彻底放弃在单一中文输入法内部维护中英双态：英文交由系统原生 ENG 键盘负责，中文则通过 Rime 在引擎层实时拦截外部篡改、锁死纯中文模式，在 Windows 上还原类似 macOS 独立输入源的确定性体验。
 > 
