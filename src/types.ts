@@ -317,6 +317,11 @@ export interface WanxiangAdvancedConfig {
   auto_phrase_enabled?: boolean;
   url_email_recognizer_enabled?: boolean;
   ascii_symbol_keep_english?: boolean;
+  emoji_pos?: number;
+  emoji_max_count?: number;
+  kaomoji_enabled?: boolean;
+  kaomoji_pos?: number;
+  kaomoji_max_count?: number;
   module_overrides?: Record<string, string>;
 }
 

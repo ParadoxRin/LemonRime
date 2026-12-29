@@ -1912,6 +1912,16 @@ pub struct WanxiangAdvancedConfig {
     pub url_email_recognizer_enabled: Option<bool>,
     #[serde(default)]
     pub ascii_symbol_keep_english: Option<bool>,
+    #[serde(default)]
+    pub emoji_pos: Option<u32>,
+    #[serde(default)]
+    pub emoji_max_count: Option<u32>,
+    #[serde(default)]
+    pub kaomoji_enabled: Option<bool>,
+    #[serde(default)]
+    pub kaomoji_pos: Option<u32>,
+    #[serde(default)]
+    pub kaomoji_max_count: Option<u32>,
     /// 万象其余高级模块 YAML 覆写映射（覆盖 paired_symbols, quick_symbol_text, super_comment,
     /// super_sequence, partial_commit, super_processor, tone_preedit, wanxiang_mixedcode,
     /// wanxiang_lookup, recognizer, editor, navigator）
@@ -6463,6 +6473,21 @@ fn load_wanxiang_advanced_config(user_dir: &str) -> WanxiangAdvancedConfig {
             adv.ascii_symbol_keep_english = Some(true);
         }
     }
+    if let Some(n) = lookup_yaml_flat_or_path(patch, "lemon_candidates/emoji_pos", &["lemon_candidates", "emoji_pos"]).and_then(|v| v.as_u64()) {
+        adv.emoji_pos = Some((n as u32).clamp(2, 9));
+    }
+    if let Some(n) = lookup_yaml_flat_or_path(patch, "lemon_candidates/emoji_max_count", &["lemon_candidates", "emoji_max_count"]).and_then(|v| v.as_u64()) {
+        adv.emoji_max_count = Some((n as u32).clamp(0, 5));
+    }
+    if let Some(b) = lookup_yaml_flat_or_path(patch, "lemon_candidates/kaomoji_enabled", &["lemon_candidates", "kaomoji_enabled"]).and_then(|v| v.as_bool()) {
+        adv.kaomoji_enabled = Some(b);
+    }
+    if let Some(n) = lookup_yaml_flat_or_path(patch, "lemon_candidates/kaomoji_pos", &["lemon_candidates", "kaomoji_pos"]).and_then(|v| v.as_u64()) {
+        adv.kaomoji_pos = Some((n as u32).clamp(2, 9));
+    }
+    if let Some(n) = lookup_yaml_flat_or_path(patch, "lemon_candidates/kaomoji_max_count", &["lemon_candidates", "kaomoji_max_count"]).and_then(|v| v.as_u64()) {
+        adv.kaomoji_max_count = Some((n as u32).clamp(0, 5));
+    }
 
     for &m in WANXIANG_EXTRA_MODULES {
         if let Some(mv) = patch.get(m) {
@@ -8027,13 +8052,31 @@ pub fn save_unified_config(user_dir: &str, config: UnifiedFullConfig) -> Result<
             wx_yaml.push_str(stats_filter_block);
             wx_yaml.push_str(&custom_lua_yaml_block);
             wx_yaml.push_str(&shi_emoji_schema_block);
-            // Emoji 候选顺延至第 3 位（确保前两位优先留给正文/整句候选）
-            if config.rime_ice_toggles.emoji {
+            // Emoji 控位与颜文字预测统一滤镜（全局配额防多表情刷屏）
+            let kaomoji_on = config.wanxiang_advanced.kaomoji_enabled == Some(true);
+            if config.rime_ice_toggles.emoji || kaomoji_on {
                 const EMOJI_POS3_LUA: &str = include_str!("../../extras/win11-wanxiang/lua/wanxiang/emoji_pos3.lua");
+                const KAOMOJI_MAP_TXT: &str = include_str!("../../extras/win11-wanxiang/lua/data/kaomoji_map.txt");
                 let lua_wx_dir = u_path.join("lua").join("wanxiang");
+                let lua_data_dir = u_path.join("lua").join("data");
                 let _ = fs::create_dir_all(&lua_wx_dir);
+                let _ = fs::create_dir_all(&lua_data_dir);
                 let _ = fs::write(lua_wx_dir.join("emoji_pos3.lua"), EMOJI_POS3_LUA);
+                if kaomoji_on {
+                    let _ = fs::write(lua_data_dir.join("kaomoji_map.txt"), KAOMOJI_MAP_TXT);
+                }
                 wx_yaml.push_str("  \"engine/filters/@before last\": \"lua_filter@*wanxiang.emoji_pos3\"\n");
+            }
+            let e_pos = config.wanxiang_advanced.emoji_pos.unwrap_or(3).clamp(2, 9);
+            let e_max = config.wanxiang_advanced.emoji_max_count.unwrap_or(1).clamp(0, 5);
+            let k_pos = config.wanxiang_advanced.kaomoji_pos.unwrap_or(4).clamp(2, 9);
+            let k_max = config.wanxiang_advanced.kaomoji_max_count.unwrap_or(1).clamp(0, 5);
+            if config.rime_ice_toggles.emoji || kaomoji_on || e_pos != 3 || e_max != 1 || k_pos != 4 || k_max != 1 {
+                wx_yaml.push_str(&format!("  \"lemon_candidates/emoji_pos\": {}\n", e_pos));
+                wx_yaml.push_str(&format!("  \"lemon_candidates/emoji_max_count\": {}\n", e_max));
+                wx_yaml.push_str(&format!("  \"lemon_candidates/kaomoji_enabled\": {}\n", if kaomoji_on { "true" } else { "false" }));
+                wx_yaml.push_str(&format!("  \"lemon_candidates/kaomoji_pos\": {}\n", k_pos));
+                wx_yaml.push_str(&format!("  \"lemon_candidates/kaomoji_max_count\": {}\n", k_max));
             }
             // 强制锁定纯中文模式：在引擎层实时拦截 Windows TSF / 密码框 / 任务栏误点将 ascii_mode 改为 true
             if config.key_bindings.force_chinese_mode {

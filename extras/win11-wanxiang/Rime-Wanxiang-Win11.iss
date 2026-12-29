@@ -1,8 +1,8 @@
-﻿; Inno Setup 6 Script - LemonRime (Rime Wanxiang Win11 Custom v1.3.4)
+﻿; Inno Setup 6 Script - LemonRime (Rime Wanxiang Win11 Custom v1.4.0)
 ; 全部采用相对本脚本目录（SourcePath）的路径，clone 仓库后即可直接编译，无需硬编码个人目录
 #define MyAppName "LemonRime"
 #define MyAppShortName "LemonRime"
-#define MyAppVersion "1.3.4"
+#define MyAppVersion "1.4.0"
 #define MyAppPublisher "ParadoxRin"
 #define MyAppExeName "LemonRime.exe"
 #define RepoRoot SourcePath + "\..\.."
@@ -43,12 +43,15 @@ Name: "cleaninstall"; Description: "全新安装（覆盖现有个人配置并�
 Type: files; Name: "{app}\WeaselTune.exe"
 Type: files; Name: "{autodesktop}\WeaselTune.lnk"
 Type: filesandordirs; Name: "{commonprograms}\WeaselTune"
-; 勾选「全新安装」时，清理旧个人补丁、状态记忆与编译缓存，确保出厂无感默认设置 100% 干净生效
+; 勾选「全新安装」时，彻底清理旧个人补丁、状态记忆、备份快照、自定义词库/Lua、用户词频与编译缓存
 Type: files; Name: "{userappdata}\Rime\*.custom.yaml"; Tasks: cleaninstall
 Type: files; Name: "{userappdata}\Rime\user.yaml"; Tasks: cleaninstall
-Type: files; Name: "{userappdata}\Rime\build\default.yaml"; Tasks: cleaninstall
-Type: files; Name: "{userappdata}\Rime\build\weasel.yaml"; Tasks: cleaninstall
-Type: files; Name: "{userappdata}\Rime\build\wanxiang.schema.yaml"; Tasks: cleaninstall
+Type: files; Name: "{userappdata}\Rime\weaseltune_custom_patches.json"; Tasks: cleaninstall
+Type: filesandordirs; Name: "{userappdata}\Rime\weaseltune_backups"; Tasks: cleaninstall
+Type: filesandordirs; Name: "{userappdata}\Rime\custom_dicts"; Tasks: cleaninstall
+Type: filesandordirs; Name: "{userappdata}\Rime\lua\custom"; Tasks: cleaninstall
+Type: filesandordirs; Name: "{userappdata}\Rime\*.userdb"; Tasks: cleaninstall
+Type: filesandordirs; Name: "{userappdata}\Rime\build"; Tasks: cleaninstall
 
 [Files]
 ; 1. 定制控制面板、图标与部署/卸载脚本

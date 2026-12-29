@@ -1,4 +1,4 @@
-# Complete uninstaller for Weasel 0.18 + Wanxiang Win11 Edition
+# Complete uninstaller for LemonRime (Weasel 0.18 + Wanxiang Win11 Edition)
 param(
   [switch]$RemoveUserData
 )
@@ -29,7 +29,7 @@ $tipRoot = 'HKLM:\SOFTWARE\Microsoft\CTF\TIP\{A3F4CDED-B1E9-41EE-9CA6-7B4D0DE6CB
 if (Test-Path $tipRoot) {
   Get-ChildItem $tipRoot -Recurse -ErrorAction SilentlyContinue | ForEach-Object {
     $props = Get-ItemProperty $_.PSPath -ErrorAction SilentlyContinue
-    if ($props.IconFile -and ($props.IconFile -like '*rime-app.ico')) {
+    if ($props.IconFile -and ($props.IconFile -like '*rime-app.ico' -or $props.IconFile -like '*LemonRime*' -or $props.IconFile -like '*WeaselTune*')) {
       Set-ItemProperty -Path $_.PSPath -Name 'IconFile' -Value 'C:\WINDOWS\system32\weasel.dll' -ErrorAction SilentlyContinue
       Set-ItemProperty -Path $_.PSPath -Name 'IconIndex' -Value 0 -ErrorAction SilentlyContinue
     }
@@ -60,7 +60,36 @@ if ((Test-Path $pfRime) -and ((Get-ChildItem $pfRime -Force | Measure-Object).Co
   Remove-Item $pfRime -Force
 }
 
-# 4. Optionally remove %APPDATA%\Rime (dictionaries, language model, skins, icons, configs)
+# 4. Clean up LemonRime / WeaselTune / Weasel registry leftovers
+$regKeysToRemove = @(
+  'HKCU:\Software\LemonRime',
+  'HKCU:\Software\WeaselTune',
+  'HKCU:\Software\com.lemonrime.desktop',
+  'HKCU:\Software\com.weaseltune.desktop',
+  'HKLM:\SOFTWARE\LemonRime',
+  'HKLM:\SOFTWARE\WeaselTune'
+)
+if ($RemoveUserData) {
+  $regKeysToRemove += 'HKCU:\Software\Rime'
+}
+foreach ($rk in $regKeysToRemove) {
+  if (Test-Path $rk) {
+    Remove-Item -Path $rk -Recurse -Force -ErrorAction SilentlyContinue
+  }
+}
+
+# 5. Clean up Tauri WebView2 cache directories (always safe to remove on uninstall)
+$localCacheDirs = @(
+  (Join-Path $env:LOCALAPPDATA 'com.lemonrime.desktop'),
+  (Join-Path $env:LOCALAPPDATA 'com.weaseltune.desktop')
+)
+foreach ($cd in $localCacheDirs) {
+  if (Test-Path $cd) {
+    cmd /c "rmdir /s /q `"$cd`""
+  }
+}
+
+# 6. Optionally remove %APPDATA%\Rime (dictionaries, language model, skins, icons, configs, backups)
 if ($RemoveUserData) {
   $rimeUserDir = Join-Path $env:APPDATA 'Rime'
   if (Test-Path $rimeUserDir) {
