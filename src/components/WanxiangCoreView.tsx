@@ -586,6 +586,38 @@ export const WanxiangCoreView: React.FC<WanxiangCoreViewProps> = ({
             ))}
           </div>
 
+          {/* 简码前置候选位（仅在开启「常用词首字母简码」时显示） */}
+          {toggles.abbrev && (
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: '12px',
+                padding: '9px 12px',
+                borderRadius: '6px',
+                backgroundColor: 'var(--bg-elevated)',
+                border: '1px solid var(--border)',
+              }}
+            >
+              <div style={{ fontSize: '12px', color: 'var(--text-muted)' }}>
+                简码前置候选位（首字母简码优先插入到第几位，默认第 6 位）
+              </div>
+              <input
+                type="number"
+                min={1}
+                max={9}
+                value={wanxiangAdvanced.abbrev_insert_position ?? 6}
+                onChange={(e) =>
+                  updateAdv({
+                    abbrev_insert_position: Math.max(1, Math.min(9, parseInt(e.target.value, 10) || 6)),
+                  })
+                }
+                style={{ width: '76px', padding: '5px 8px', fontSize: '12px', textAlign: 'center' }}
+              />
+            </div>
+          )}
+
           {/* 手动调序快捷键指引 */}
           <div
             style={{
@@ -731,75 +763,82 @@ export const WanxiangCoreView: React.FC<WanxiangCoreViewProps> = ({
           </label>
         </div>
 
-        {/* 候选顺位自定义：Emoji / 颜文字 / 简码前置 */}
-        <div
-          style={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))',
-            gap: '10px',
-            padding: '10px 12px',
-            marginBottom: '12px',
-            borderRadius: '6px',
-            backgroundColor: 'var(--bg-elevated)',
-            border: '1px solid var(--border)',
-          }}
-        >
-          <div>
-            <div style={{ fontSize: '11px', color: 'var(--text-dim)', marginBottom: '4px' }}>Emoji 起始候选位（默认 3）</div>
-            <input
-              type="number"
-              min={2}
-              max={9}
-              value={wanxiangAdvanced.emoji_pos ?? 3}
-              onChange={(e) => updateAdv({ emoji_pos: Math.max(2, Math.min(9, parseInt(e.target.value, 10) || 3)) })}
-              style={{ width: '100%', padding: '5px 8px', fontSize: '12px' }}
-            />
+        {/* 候选顺位与数量控制（仅在开启 Emoji 或颜文字时按需展开） */}
+        {(toggles.emoji || wanxiangAdvanced.kaomoji_enabled) && (
+          <div
+            style={{
+              padding: '10px 12px',
+              marginBottom: '12px',
+              borderRadius: '6px',
+              backgroundColor: 'var(--bg-elevated)',
+              border: '1px solid var(--border)',
+            }}
+          >
+            <div style={{ fontSize: '12px', fontWeight: 600, color: 'var(--text-main)', marginBottom: '8px' }}>
+              表情与颜文字候选顺位（整页配额控制，防止多表情刷屏）
+            </div>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: '10px' }}>
+              {toggles.emoji && (
+                <>
+                  <div>
+                    <div style={{ fontSize: '11px', color: 'var(--text-dim)', marginBottom: '4px' }}>Emoji 起始候选位（默认 3）</div>
+                    <input
+                      type="number"
+                      min={2}
+                      max={9}
+                      value={wanxiangAdvanced.emoji_pos ?? 3}
+                      onChange={(e) => updateAdv({ emoji_pos: Math.max(2, Math.min(9, parseInt(e.target.value, 10) || 3)) })}
+                      style={{ width: '100%', padding: '5px 8px', fontSize: '12px' }}
+                    />
+                  </div>
+                  <div>
+                    <div style={{ fontSize: '11px', color: 'var(--text-dim)', marginBottom: '4px' }}>Emoji 整页上限（默认 1）</div>
+                    <input
+                      type="number"
+                      min={0}
+                      max={5}
+                      value={wanxiangAdvanced.emoji_max_count ?? 1}
+                      onChange={(e) => {
+                        const parsed = parseInt(e.target.value, 10);
+                        updateAdv({ emoji_max_count: Number.isNaN(parsed) ? 0 : Math.max(0, Math.min(5, parsed)) });
+                      }}
+                      style={{ width: '100%', padding: '5px 8px', fontSize: '12px' }}
+                    />
+                  </div>
+                </>
+              )}
+              {wanxiangAdvanced.kaomoji_enabled && (
+                <>
+                  <div>
+                    <div style={{ fontSize: '11px', color: 'var(--text-dim)', marginBottom: '4px' }}>颜文字起始候选位（默认 4）</div>
+                    <input
+                      type="number"
+                      min={2}
+                      max={9}
+                      value={wanxiangAdvanced.kaomoji_pos ?? 4}
+                      onChange={(e) => updateAdv({ kaomoji_pos: Math.max(2, Math.min(9, parseInt(e.target.value, 10) || 4)) })}
+                      style={{ width: '100%', padding: '5px 8px', fontSize: '12px' }}
+                    />
+                  </div>
+                  <div>
+                    <div style={{ fontSize: '11px', color: 'var(--text-dim)', marginBottom: '4px' }}>颜文字整页上限（默认 1）</div>
+                    <input
+                      type="number"
+                      min={0}
+                      max={5}
+                      value={wanxiangAdvanced.kaomoji_max_count ?? 1}
+                      onChange={(e) => {
+                        const parsed = parseInt(e.target.value, 10);
+                        updateAdv({ kaomoji_max_count: Number.isNaN(parsed) ? 0 : Math.max(0, Math.min(5, parsed)) });
+                      }}
+                      style={{ width: '100%', padding: '5px 8px', fontSize: '12px' }}
+                    />
+                  </div>
+                </>
+              )}
+            </div>
           </div>
-          <div>
-            <div style={{ fontSize: '11px', color: 'var(--text-dim)', marginBottom: '4px' }}>Emoji 整页上限（默认 1）</div>
-            <input
-              type="number"
-              min={0}
-              max={5}
-              value={wanxiangAdvanced.emoji_max_count ?? 1}
-              onChange={(e) => updateAdv({ emoji_max_count: Math.max(0, Math.min(5, parseInt(e.target.value, 10) || 0)) })}
-              style={{ width: '100%', padding: '5px 8px', fontSize: '12px' }}
-            />
-          </div>
-          <div>
-            <div style={{ fontSize: '11px', color: 'var(--text-dim)', marginBottom: '4px' }}>颜文字起始候选位（默认 4）</div>
-            <input
-              type="number"
-              min={2}
-              max={9}
-              value={wanxiangAdvanced.kaomoji_pos ?? 4}
-              onChange={(e) => updateAdv({ kaomoji_pos: Math.max(2, Math.min(9, parseInt(e.target.value, 10) || 4)) })}
-              style={{ width: '100%', padding: '5px 8px', fontSize: '12px' }}
-            />
-          </div>
-          <div>
-            <div style={{ fontSize: '11px', color: 'var(--text-dim)', marginBottom: '4px' }}>颜文字整页上限（默认 1）</div>
-            <input
-              type="number"
-              min={0}
-              max={5}
-              value={wanxiangAdvanced.kaomoji_max_count ?? 1}
-              onChange={(e) => updateAdv({ kaomoji_max_count: Math.max(0, Math.min(5, parseInt(e.target.value, 10) || 0)) })}
-              style={{ width: '100%', padding: '5px 8px', fontSize: '12px' }}
-            />
-          </div>
-          <div>
-            <div style={{ fontSize: '11px', color: 'var(--text-dim)', marginBottom: '4px' }}>简码前置候选位（默认 6）</div>
-            <input
-              type="number"
-              min={1}
-              max={9}
-              value={wanxiangAdvanced.abbrev_insert_position ?? 6}
-              onChange={(e) => updateAdv({ abbrev_insert_position: Math.max(1, Math.min(9, parseInt(e.target.value, 10) || 6)) })}
-              style={{ width: '100%', padding: '5px 8px', fontSize: '12px' }}
-            />
-          </div>
-        </div>
+        )}
 
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '10px' }}>
           {displaySwitches.map((sw) => {

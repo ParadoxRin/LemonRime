@@ -1,6 +1,8 @@
 # Complete uninstaller for LemonRime (Weasel 0.18 + Wanxiang Win11 Edition)
 param(
-  [switch]$RemoveUserData
+  [switch]$RemoveUserData,
+  [string]$UserAppData = $env:APPDATA,
+  [string]$LocalAppData = $env:LOCALAPPDATA
 )
 
 $ErrorActionPreference = 'SilentlyContinue'
@@ -80,8 +82,8 @@ foreach ($rk in $regKeysToRemove) {
 
 # 5. Clean up Tauri WebView2 cache directories (always safe to remove on uninstall)
 $localCacheDirs = @(
-  (Join-Path $env:LOCALAPPDATA 'com.lemonrime.desktop'),
-  (Join-Path $env:LOCALAPPDATA 'com.weaseltune.desktop')
+  (Join-Path $LocalAppData 'com.lemonrime.desktop'),
+  (Join-Path $LocalAppData 'com.weaseltune.desktop')
 )
 foreach ($cd in $localCacheDirs) {
   if (Test-Path $cd) {
@@ -91,7 +93,7 @@ foreach ($cd in $localCacheDirs) {
 
 # 6. Optionally remove %APPDATA%\Rime (dictionaries, language model, skins, icons, configs, backups)
 if ($RemoveUserData) {
-  $rimeUserDir = Join-Path $env:APPDATA 'Rime'
+  $rimeUserDir = Join-Path $UserAppData 'Rime'
   if (Test-Path $rimeUserDir) {
     cmd /c "rmdir /s /q `"$rimeUserDir`""
   }

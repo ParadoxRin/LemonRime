@@ -120,10 +120,8 @@ function M.func(input, env)
   local inserted_kaomoji = false
   local checked_first = false
   local passthrough = false
-  local emoji_total_seen = 0
-  local is_first_cand = true
 
-  -- 预缓冲少量候选（最多 12 条）以便在精确位置插入 Emoji 和颜文字
+  -- 预缓冲少量候选以便在精确位置插入 Emoji 和颜文字
   local buf_normals = {}
   local overflow_iter_done = false
 
@@ -147,21 +145,27 @@ function M.func(input, env)
   end
 
   local function flush_specials_before_slot()
-    local next_slot = emitted_count + 1
-    if not inserted_emoji and #emoji_pool > 0 and next_slot >= emoji_pos then
-      for _, ec in ipairs(emoji_pool) do
-        yield(ec)
-        emitted_count = emitted_count + 1
+    -- 循环按目标起始位从小到大检查，确保 kaomoji_pos < emoji_pos 时也严格按目标顺位插入
+    while true do
+      local next_slot = emitted_count + 1
+      local want_emoji = (not inserted_emoji) and (#emoji_pool > 0) and (next_slot >= emoji_pos)
+      local want_kaomoji = kaomoji_enabled and (not inserted_kaomoji) and (#kaomoji_pool > 0) and (next_slot >= kaomoji_pos)
+      if not want_emoji and not want_kaomoji then
+        break
       end
-      inserted_emoji = true
-      next_slot = emitted_count + 1
-    end
-    if kaomoji_enabled and not inserted_kaomoji and #kaomoji_pool > 0 and next_slot >= kaomoji_pos then
-      for _, kc in ipairs(kaomoji_pool) do
-        yield(kc)
-        emitted_count = emitted_count + 1
+      if want_emoji and ((not want_kaomoji) or (emoji_pos <= kaomoji_pos)) then
+        for _, ec in ipairs(emoji_pool) do
+          yield(ec)
+          emitted_count = emitted_count + 1
+        end
+        inserted_emoji = true
+      else
+        for _, kc in ipairs(kaomoji_pool) do
+          yield(kc)
+          emitted_count = emitted_count + 1
+        end
+        inserted_kaomoji = true
       end
-      inserted_kaomoji = true
     end
   end
 
@@ -177,12 +181,8 @@ function M.func(input, env)
       else
         buf_normals[#buf_normals + 1] = cand
         collect_kaomoji(cand.text, cand.start, cand._end)
-        if is_first_cand then
-          is_first_cand = false
-        end
       end
     elseif is_emoji_text(cand.text) then
-      emoji_total_seen = emoji_total_seen + 1
       local key = normalize_emoji_key(cand.text)
       if not seen_emojis[key] and #emoji_pool < emoji_max then
         seen_emojis[key] = true

@@ -208,11 +208,17 @@ async fn reset_to_win11_defaults(user_dir: String) -> Result<DeployResult, Strin
         const DEFAULT_WANXIANG: &str = include_str!("../../extras/win11-wanxiang/wanxiang.custom.yaml");
         const FORCE_CHINESE_LUA: &str = include_str!("../../extras/win11-wanxiang/lua/wanxiang/force_chinese.lua");
         const ASCII_SYMBOL_KEEP_LUA: &str = include_str!("../../extras/win11-wanxiang/lua/wanxiang/ascii_symbol_keep.lua");
+        const EMOJI_POS3_LUA: &str = include_str!("../../extras/win11-wanxiang/lua/wanxiang/emoji_pos3.lua");
+        const KAOMOJI_MAP_TXT: &str = include_str!("../../extras/win11-wanxiang/lua/data/kaomoji_map.txt");
 
         let lua_wx_dir = u_path.join("lua").join("wanxiang");
+        let lua_data_dir = u_path.join("lua").join("data");
         let _ = std::fs::create_dir_all(&lua_wx_dir);
+        let _ = std::fs::create_dir_all(&lua_data_dir);
         let _ = std::fs::write(lua_wx_dir.join("force_chinese.lua"), FORCE_CHINESE_LUA);
         let _ = std::fs::write(lua_wx_dir.join("ascii_symbol_keep.lua"), ASCII_SYMBOL_KEEP_LUA);
+        let _ = std::fs::write(lua_wx_dir.join("emoji_pos3.lua"), EMOJI_POS3_LUA);
+        let _ = std::fs::write(lua_data_dir.join("kaomoji_map.txt"), KAOMOJI_MAP_TXT);
 
         std::fs::write(u_path.join("weasel.custom.yaml"), DEFAULT_WEASEL)
             .map_err(|e| format!("恢复 weasel.custom.yaml 失败: {}", e))?;
@@ -2623,6 +2629,76 @@ style:
         assert_eq!(uval["var"]["previously_selected_schema"].as_str(), Some("wanxiang"));
         assert!(!temp_dir.join("build").join("weasel.yaml").exists(), "应删除 build/weasel.yaml 强制重编");
         assert!(temp_dir.join("build").join("wanxiang.table.bin").exists(), "绝不应删除词库二进制文件");
+
+        let _ = std::fs::remove_dir_all(&temp_dir);
+    }
+
+    #[test]
+    fn test_v141_candidates_kaomoji_ascii_keep_and_backup_delete() {
+        let temp_dir = std::env::temp_dir().join("weaseltune_test_v141_features");
+        let _ = std::fs::remove_dir_all(&temp_dir);
+        std::fs::create_dir_all(temp_dir.join("dicts")).unwrap();
+        let u_str = temp_dir.to_str().unwrap();
+
+        // 准备最小万象方案与词典入口，并手动放入一个未登记的 dicts/my_extra.dict.yaml
+        std::fs::write(
+            temp_dir.join("default.custom.yaml"),
+            "patch:\n  schema_list:\n    - schema: wanxiang\n",
+        )
+        .unwrap();
+        std::fs::write(
+            temp_dir.join("wanxiang.schema.yaml"),
+            "schema:\n  schema_id: wanxiang\n  name: 万象拼音\ntranslator:\n  dictionary: wanxiang\nswitches:\n  - name: ascii_mode\n    reset: 0\n  - name: ascii_punct\n  - name: full_shape\n  - name: emoji\n",
+        )
+        .unwrap();
+        std::fs::write(
+            temp_dir.join("wanxiang.dict.yaml"),
+            "---\nname: wanxiang\nversion: \"1.0\"\nimport_tables:\n  - dicts/zi\n...\n",
+        )
+        .unwrap();
+        std::fs::write(temp_dir.join("dicts").join("zi.dict.yaml"), "---\nname: zi\n...\n").unwrap();
+        std::fs::write(temp_dir.join("dicts").join("my_extra.dict.yaml"), "---\nname: my_extra\n...\n").unwrap();
+
+        // 1. 验证手动放入 dicts/ 的新词典能被自动扫描出来
+        let mounts = patcher::detect_schema_dict_mounts(u_str, "wanxiang");
+        let extra = mounts.mounted_tables.iter().find(|t| t.name == "dicts/my_extra");
+        assert!(extra.is_some(), "应自动扫描出手动放入 dicts/ 的 my_extra.dict.yaml");
+        assert!(!extra.unwrap().enabled && extra.unwrap().exists);
+
+        // 2. 验证 ascii_symbol_keep_english + lemon_candidates/* + abbrev_insert_position 保存与回读
+        let mut cfg = patcher::load_unified_config(u_str);
+        cfg.rime_ice_toggles.emoji = true;
+        cfg.wanxiang_advanced.ascii_symbol_keep_english = Some(true);
+        cfg.wanxiang_advanced.emoji_pos = Some(2);
+        cfg.wanxiang_advanced.emoji_max_count = Some(2);
+        cfg.wanxiang_advanced.kaomoji_enabled = Some(true);
+        cfg.wanxiang_advanced.kaomoji_pos = Some(5);
+        cfg.wanxiang_advanced.kaomoji_max_count = Some(3);
+        cfg.wanxiang_advanced.abbrev_insert_position = Some(4);
+        patcher::save_unified_config(u_str, cfg).unwrap();
+
+        assert!(temp_dir.join("lua").join("wanxiang").join("ascii_symbol_keep.lua").exists());
+        assert!(temp_dir.join("lua").join("wanxiang").join("emoji_pos3.lua").exists());
+        assert!(temp_dir.join("lua").join("data").join("kaomoji_map.txt").exists());
+
+        let reloaded = patcher::load_unified_config(u_str);
+        assert_eq!(reloaded.wanxiang_advanced.ascii_symbol_keep_english, Some(true));
+        assert_eq!(reloaded.wanxiang_advanced.emoji_pos, Some(2));
+        assert_eq!(reloaded.wanxiang_advanced.emoji_max_count, Some(2));
+        assert_eq!(reloaded.wanxiang_advanced.kaomoji_enabled, Some(true));
+        assert_eq!(reloaded.wanxiang_advanced.kaomoji_pos, Some(5));
+        assert_eq!(reloaded.wanxiang_advanced.kaomoji_max_count, Some(3));
+        assert_eq!(reloaded.wanxiang_advanced.abbrev_insert_position, Some(4));
+
+        // 3. 验证本地快照单条删除、路径穿越拦截与清空全部
+        let s1 = backup::create_snapshot(u_str, Some("snap_one")).unwrap();
+        let _s2 = backup::create_snapshot(u_str, Some("snap_two")).unwrap();
+        assert!(backup::delete_snapshot(u_str, "../evil").is_err(), "应拒绝路径穿越删除");
+        backup::delete_snapshot(u_str, &s1).unwrap();
+        assert_eq!(backup::list_snapshots(u_str).len(), 1);
+        let cleared = backup::clear_all_snapshots(u_str).unwrap();
+        assert_eq!(cleared, 1);
+        assert!(backup::list_snapshots(u_str).is_empty());
 
         let _ = std::fs::remove_dir_all(&temp_dir);
     }

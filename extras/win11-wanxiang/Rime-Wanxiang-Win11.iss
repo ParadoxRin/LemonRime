@@ -1,8 +1,8 @@
-﻿; Inno Setup 6 Script - LemonRime (Rime Wanxiang Win11 Custom v1.4.0)
+﻿; Inno Setup 6 Script - LemonRime (Rime Wanxiang Win11 Custom v1.4.1)
 ; 全部采用相对本脚本目录（SourcePath）的路径，clone 仓库后即可直接编译，无需硬编码个人目录
 #define MyAppName "LemonRime"
 #define MyAppShortName "LemonRime"
-#define MyAppVersion "1.4.0"
+#define MyAppVersion "1.4.1"
 #define MyAppPublisher "ParadoxRin"
 #define MyAppExeName "LemonRime.exe"
 #define RepoRoot SourcePath + "\..\.."
@@ -43,14 +43,13 @@ Name: "cleaninstall"; Description: "全新安装（覆盖现有个人配置并�
 Type: files; Name: "{app}\WeaselTune.exe"
 Type: files; Name: "{autodesktop}\WeaselTune.lnk"
 Type: filesandordirs; Name: "{commonprograms}\WeaselTune"
-; 勾选「全新安装」时，彻底清理旧个人补丁、状态记忆、备份快照、自定义词库/Lua、用户词频与编译缓存
+; 勾选「全新安装」时，彻底清理旧个人补丁、状态记忆、备份快照、自定义词库/Lua 与编译缓存（*.userdb 由 deploy-weasel.ps1 -CleanInstall 精确清理）
 Type: files; Name: "{userappdata}\Rime\*.custom.yaml"; Tasks: cleaninstall
 Type: files; Name: "{userappdata}\Rime\user.yaml"; Tasks: cleaninstall
 Type: files; Name: "{userappdata}\Rime\weaseltune_custom_patches.json"; Tasks: cleaninstall
 Type: filesandordirs; Name: "{userappdata}\Rime\weaseltune_backups"; Tasks: cleaninstall
 Type: filesandordirs; Name: "{userappdata}\Rime\custom_dicts"; Tasks: cleaninstall
 Type: filesandordirs; Name: "{userappdata}\Rime\lua\custom"; Tasks: cleaninstall
-Type: filesandordirs; Name: "{userappdata}\Rime\*.userdb"; Tasks: cleaninstall
 Type: filesandordirs; Name: "{userappdata}\Rime\build"; Tasks: cleaninstall
 
 [Files]
@@ -80,7 +79,8 @@ Name: "{autodesktop}\{#MyAppShortName}"; Filename: "{app}\{#MyAppExeName}"; Icon
 ; 1. 静默安装小狼毫 0.18.0
 Filename: "{tmp}\weasel-0.18.0.0-installer.exe"; Parameters: "/S"; StatusMsg: "正在安装小狼毫输入法 0.18.0..."; Flags: waituntilterminated
 ; 2. 执行首次全量部署（仅部署并立即退出，绝不阻塞）
-Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File ""{app}\deploy-weasel.ps1"""; StatusMsg: "正在部署万象拼音词库、语言模型与 Win11 外观（约 10-20 秒）..."; Flags: runhidden waituntilterminated
+Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File ""{app}\deploy-weasel.ps1"" -UserAppData ""{userappdata}"""; StatusMsg: "正在部署万象拼音词库、语言模型与 Win11 外观（约 10-20 秒）..."; Flags: runhidden waituntilterminated; Tasks: not cleaninstall
+Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File ""{app}\deploy-weasel.ps1"" -CleanInstall -UserAppData ""{userappdata}"""; StatusMsg: "正在执行全新清理并部署万象拼音与 Win11 外观（约 10-20 秒）..."; Flags: runhidden waituntilterminated; Tasks: cleaninstall
 ; 3. 在普通用户会话下非阻塞启动小狼毫算法服务
 Filename: "{autopf}\Rime\weasel-0.18.0\WeaselServer.exe"; Flags: nowait runasoriginaluser skipifdoesntexist
 ; 4. 安装完成后可选启动控制面板
@@ -121,7 +121,7 @@ begin
         mbConfirmation, MB_YESNO) = IDYES);
     end;
 
-    Args := '-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File "' + ExpandConstant('{app}\uninstall-all.ps1') + '"';
+    Args := '-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File "' + ExpandConstant('{app}\uninstall-all.ps1') + '" -UserAppData "' + ExpandConstant('{userappdata}') + '" -LocalAppData "' + ExpandConstant('{localappdata}') + '"';
     if RemoveUser then
       Args := Args + ' -RemoveUserData';
 

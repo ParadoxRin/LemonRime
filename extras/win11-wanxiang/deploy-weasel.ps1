@@ -1,7 +1,13 @@
 ﻿# Post-install deployment helper for Weasel 0.18 + Wanxiang Win11 Edition
 # Note: Only performs deployment and exits immediately. WeaselServer.exe is launched
 # separately by Inno Setup with `nowait runasoriginaluser` to avoid blocking Setup.
+param(
+  [switch]$CleanInstall,
+  [string]$UserAppData = $env:APPDATA
+)
+
 $ErrorActionPreference = 'SilentlyContinue'
+$rimeUserDir = Join-Path $UserAppData 'Rime'
 
 $weaselDir = @(
   'C:\Program Files\Rime\weasel-0.18.0',
@@ -28,6 +34,13 @@ if (Test-Path $serverExe) {
     }
   }
   Start-Sleep -Milliseconds 250
+}
+
+# 1.5. Clean install mode: remove all *.userdb directories (Inno Setup filesandordirs does not support wildcard dir names)
+if ($CleanInstall -and (Test-Path $rimeUserDir)) {
+  Get-ChildItem -Path $rimeUserDir -Directory -Filter '*.userdb' -ErrorAction SilentlyContinue | ForEach-Object {
+    Remove-Item -Path $_.FullName -Recurse -Force -ErrorAction SilentlyContinue
+  }
 }
 
 # 2. Override Windows TSF IME profile icon using actual install dir ($PSScriptRoot)
@@ -59,7 +72,7 @@ try {
 } catch {}
 
 if (-not $hasEng) {
-  $defCustom = Join-Path $env:APPDATA 'Rime\default.custom.yaml'
+  $defCustom = Join-Path $rimeUserDir 'default.custom.yaml'
   if (Test-Path $defCustom) {
     $rawDef = [System.IO.File]::ReadAllText($defCustom, [System.Text.Encoding]::UTF8)
     if ($rawDef -match '彻底禁用 Rime 内部中英切换') {
@@ -70,7 +83,7 @@ if (-not $hasEng) {
       [System.IO.File]::WriteAllText($defCustom, $rawDef, (New-Object System.Text.UTF8Encoding($false)))
     }
   }
-  $wxCustom = Join-Path $env:APPDATA 'Rime\wanxiang.custom.yaml'
+  $wxCustom = Join-Path $rimeUserDir 'wanxiang.custom.yaml'
   if (Test-Path $wxCustom) {
     $rawWx = [System.IO.File]::ReadAllText($wxCustom, [System.Text.Encoding]::UTF8)
     $updatedWx = $rawWx
@@ -88,7 +101,7 @@ if (-not $hasEng) {
 
 # 3.5. Upgrade self-heal: fix legacy weasel.custom.yaml font fallback where Segoe UI Symbol
 #      preceded Segoe UI Emoji (which caused monochrome outline emojis in the candidate bar)
-$weaselCustom = Join-Path $env:APPDATA 'Rime\weasel.custom.yaml'
+$weaselCustom = Join-Path $rimeUserDir 'weasel.custom.yaml'
 if (Test-Path $weaselCustom) {
   $rawWeasel = [System.IO.File]::ReadAllText($weaselCustom, [System.Text.Encoding]::UTF8)
   $updatedWeasel = $rawWeasel
@@ -106,7 +119,7 @@ if (Test-Path $weaselCustom) {
 }
 
 # 4. Remove legacy default schema build artifacts if present
-$buildDir = Join-Path $env:APPDATA 'Rime\build'
+$buildDir = Join-Path $rimeUserDir 'build'
 if (Test-Path $buildDir) {
   Get-ChildItem $buildDir -File | Where-Object {
     $_.Name -match '^(luna_pinyin|terra_pinyin|stroke|bopomofo|cangjie5)'

@@ -4369,6 +4369,56 @@ pub fn detect_schema_dict_mounts(user_dir: &str, schema_id: &str) -> SchemaDictM
         }
     }
 
+    // 5. 自动扫描 dicts/ 目录下用户手动放入但尚未写入 import_tables 的 *.dict.yaml 词库
+    let dicts_dir = u_path.join("dicts");
+    if dicts_dir.is_dir() {
+        let mut seen: std::collections::HashSet<String> =
+            mounted_tables.iter().map(|t| t.name.to_lowercase()).collect();
+        if let Ok(entries) = fs::read_dir(&dicts_dir) {
+            let mut extra_items: Vec<SchemaDictMountItem> = Vec::new();
+            for entry in entries.flatten() {
+                let p = entry.path();
+                if !p.is_file() {
+                    continue;
+                }
+                let fname = match entry.file_name().to_str() {
+                    Some(s) => s.to_string(),
+                    None => continue,
+                };
+                if !fname.to_ascii_lowercase().ends_with(".dict.yaml") {
+                    continue;
+                }
+                let stem = &fname[..fname.len() - ".dict.yaml".len()];
+                if stem.is_empty() {
+                    continue;
+                }
+                let table_name = format!("dicts/{}", stem);
+                if seen.contains(&table_name.to_lowercase()) {
+                    continue;
+                }
+                seen.insert(table_name.to_lowercase());
+                let size_kb = p
+                    .metadata()
+                    .map(|m| ((m.len() as f64) / 1024.0 * 10.0).round() / 10.0)
+                    .unwrap_or(0.0);
+                let desc = known_descs
+                    .get(table_name.as_str())
+                    .map(|s| s.to_string())
+                    .unwrap_or_else(|| format!("手动放入词典 ({})", stem));
+                extra_items.push(SchemaDictMountItem {
+                    name: table_name,
+                    relative_path: format!("dicts/{}", fname),
+                    description: desc,
+                    enabled: false,
+                    exists: true,
+                    size_kb,
+                });
+            }
+            extra_items.sort_by(|a, b| a.name.cmp(&b.name));
+            mounted_tables.extend(extra_items);
+        }
+    }
+
     SchemaDictMountsInfo {
         schema_id: s_id.to_string(),
         schema_name,

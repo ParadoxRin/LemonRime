@@ -81,7 +81,7 @@ npx tsc --noEmit
 # 启动开发环境（前端热更新 + Rust 后端）
 npm run tauri dev
 
-# 运行 Rust 后端单元测试（31 项）
+# 运行 Rust 后端单元测试（32 项）
 cd src-tauri
 cargo test --lib
 ```
@@ -112,3 +112,4 @@ npm run build:portable
 - 非常感谢 [harry10086/WeaselTune](https://github.com/harry10086/WeaselTune) 的开源，久旱逢甘霖了，不用从头搭建基础架构，轻松很多。
 - 感谢 [hchunhui/librime-lua](https://github.com/hchunhui/librime-lua) 与 [rime/weasel 社区](https://github.com/rime/weasel/issues) 分享的引擎层对抗 Windows TSF 自动切英文方案（`ascii_composer` 禁用内部切换键 + `lua_processor` 实时锁定 `ascii_mode`），让「锁定纯中文模式」得以 0 常驻进程直接治本。
 - 感谢 [Rime / 小狼毫 (Weasel)](https://github.com/rime/weasel) 与 [万象拼音 (rime-wanxiang)](https://github.com/amzxyz/rime-wanxiang)。
+- 感谢 [aoguai/rime_kaomoji_dict](https://github.com/aoguai/rime_kaomoji_dict)（MIT License）提供的高质量开源颜文字词库素材。
